@@ -18,6 +18,8 @@ using WpfColor = System.Windows.Media.Color;
 using WpfOrientation = System.Windows.Controls.Orientation;
 using WpfHorizontalAlignment = System.Windows.HorizontalAlignment;
 using SolidColorBrush = System.Windows.Media.SolidColorBrush;
+using System.Windows.Shapes;
+using System.Windows.Media.Animation;
 using MicDog.Config;
 using MicDog.Core.Audio;
 using MicDog.Core.Privacy;
@@ -247,13 +249,123 @@ namespace MicDog.UI.Dashboard
                 details.Children.Add(titlePanel);
                 details.Children.Add(subPanel);
 
-                var openBtn = new WpfButton
+                var actionsPanel = new StackPanel { Orientation = WpfOrientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                int pid = app.ProcessId;
+                string friendlyName = app.FriendlyName;
+                bool isMuted = WasapiCaptureMonitor.IsAppCaptureMuted(pid);
+
+                var recBadge = new Border
                 {
-                    Content = "📁 Open Folder",
-                    Padding = new Thickness(8, 3, 8, 3),
+                    Background = new SolidColorBrush(WpfColor.FromArgb(28, 239, 68, 68)),
+                    BorderBrush = new SolidColorBrush(WpfColor.FromArgb(90, 239, 68, 68)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(6, 1, 6, 1),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Visibility = isMuted ? Visibility.Collapsed : Visibility.Visible
+                };
+
+                var recDot = new System.Windows.Shapes.Ellipse
+                {
+                    Width = 7,
+                    Height = 7,
+                    Fill = new SolidColorBrush(WpfColor.FromRgb(239, 68, 68)),
+                    Margin = new Thickness(0, 0, 5, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var blinkAnimation = new DoubleAnimation
+                {
+                    From = 1.0,
+                    To = 0.2,
+                    Duration = new Duration(TimeSpan.FromSeconds(0.7)),
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever
+                };
+                recDot.BeginAnimation(UIElement.OpacityProperty, blinkAnimation);
+
+                var recPanel = new StackPanel { Orientation = WpfOrientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                recPanel.Children.Add(recDot);
+                recPanel.Children.Add(new TextBlock
+                {
+                    Text = "LIVE",
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(WpfColor.FromRgb(239, 68, 68))
+                });
+                recBadge.Child = recPanel;
+                titlePanel.Children.Add(recBadge);
+
+                var mutedBadge = new Border
+                {
+                    Background = new SolidColorBrush(WpfColor.FromArgb(35, 239, 68, 68)),
+                    BorderBrush = new SolidColorBrush(WpfColor.FromArgb(120, 239, 68, 68)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(6, 1, 6, 1),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Visibility = isMuted ? Visibility.Visible : Visibility.Collapsed,
+                    Child = new TextBlock
+                    {
+                        Text = "MUTED",
+                        FontSize = 9.5,
+                        FontWeight = FontWeights.Bold,
+                        Foreground = new SolidColorBrush(WpfColor.FromRgb(239, 68, 68))
+                    }
+                };
+                titlePanel.Children.Add(mutedBadge);
+
+                var muteBtn = new WpfButton
+                {
+                    Padding = new Thickness(10, 4, 10, 4),
                     FontSize = 11,
                     Cursor = System.Windows.Input.Cursors.Hand,
-                    ToolTip = "Open Executable Location"
+                    Margin = new Thickness(0, 0, 4, 0)
+                };
+
+                void SetMuteUiState(bool muted)
+                {
+                    mutedBadge.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
+                    recBadge.Visibility = muted ? Visibility.Collapsed : Visibility.Visible;
+                    if (muted)
+                    {
+                        muteBtn.Content = "Unmute";
+                        muteBtn.ToolTip = "Microphone capture is blocked for this app. Click to unmute.";
+                        muteBtn.Background = new SolidColorBrush(WpfColor.FromArgb(35, 239, 68, 68));
+                        muteBtn.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(160, 239, 68, 68));
+                        muteBtn.Foreground = new SolidColorBrush(WpfColor.FromRgb(239, 68, 68));
+                        muteBtn.FontWeight = FontWeights.SemiBold;
+                    }
+                    else
+                    {
+                        muteBtn.Content = "Mute";
+                        muteBtn.ToolTip = "Mute this application's microphone stream";
+                        muteBtn.Background = (WpfBrush)FindResource("ButtonBgBrush");
+                        muteBtn.BorderBrush = (WpfBrush)FindResource("BorderBrush");
+                        muteBtn.Foreground = (WpfBrush)FindResource("TextPrimaryBrush");
+                        muteBtn.FontWeight = FontWeights.Medium;
+                    }
+                }
+
+                SetMuteUiState(isMuted);
+
+                muteBtn.Click += (s, e) =>
+                {
+                    bool newMute = WasapiCaptureMonitor.ToggleAppCaptureMute(pid);
+                    SetMuteUiState(newMute);
+                };
+
+                var openBtn = new WpfButton
+                {
+                    Content = "📁",
+                    Width = 28,
+                    Height = 26,
+                    Padding = new Thickness(0),
+                    FontSize = 11,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = "Open Executable Location",
+                    Margin = new Thickness(0, 0, 4, 0)
                 };
                 string path = app.ExecutablePath;
                 openBtn.Click += (s, e) =>
@@ -264,13 +376,51 @@ namespace MicDog.UI.Dashboard
                     }
                 };
 
+                var endBtn = new WpfButton
+                {
+                    Content = "🛑 End Task",
+                    Padding = new Thickness(8, 3, 8, 3),
+                    FontSize = 11,
+                    FontWeight = FontWeights.Medium,
+                    Foreground = new SolidColorBrush(WpfColor.FromRgb(239, 68, 68)),
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = "Terminate this application process"
+                };
+                endBtn.Click += (s, e) =>
+                {
+                    var res = WpfMessageBox.Show(
+                        $"Are you sure you want to terminate {friendlyName} (PID: {pid})?\n\nAny unsaved work in this application will be lost.",
+                        "End Task Confirmation",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+
+                    if (res == MessageBoxResult.Yes)
+                    {
+                        try
+                        {
+                            var proc = Process.GetProcessById(pid);
+                            proc.Kill();
+                            _activeSessions.RemoveAll(x => x.ProcessId == pid);
+                            RenderActiveSessions();
+                        }
+                        catch (Exception ex)
+                        {
+                            WpfMessageBox.Show($"Could not terminate process: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
+                    }
+                };
+
+                actionsPanel.Children.Add(muteBtn);
+                actionsPanel.Children.Add(openBtn);
+                actionsPanel.Children.Add(endBtn);
+
                 Grid.SetColumn(icon, 0);
                 Grid.SetColumn(details, 1);
-                Grid.SetColumn(openBtn, 2);
+                Grid.SetColumn(actionsPanel, 2);
 
                 grid.Children.Add(icon);
                 grid.Children.Add(details);
-                grid.Children.Add(openBtn);
+                grid.Children.Add(actionsPanel);
                 card.Child = grid;
 
                 ActiveSessionsContainer.Children.Add(card);

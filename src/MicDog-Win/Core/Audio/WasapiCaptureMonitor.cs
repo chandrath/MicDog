@@ -29,6 +29,9 @@ namespace MicDog.Core.Audio
         private bool _lastState;
         private string _lastSignature = string.Empty;
 
+        private static readonly HashSet<int> _mutedPids = new();
+        private static readonly object _muteLock = new();
+
         public event EventHandler<CaptureStateEventArgs>? StateChanged;
 
         public bool IsMicrophoneInUse { get; private set; }
@@ -89,6 +92,22 @@ namespace MicDog.Core.Audio
                                     {
                                         activeAppsMap[pid] = ProcessResolver.GetDetails(pid);
                                     }
+
+                                    // Enforce per-app mute persistently across session resets
+                                    lock (_muteLock)
+                                    {
+                                        if (_mutedPids.Contains(pid))
+                                        {
+                                            try
+                                            {
+                                                if (!session.SimpleAudioVolume.Mute)
+                                                {
+                                                    session.SimpleAudioVolume.Mute = true;
+                                                }
+                                            }
+                                            catch { }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -121,6 +140,75 @@ namespace MicDog.Core.Audio
             _pollingTimer.Stop();
             _pollingTimer.Dispose();
             _deviceEnumerator.Dispose();
+        }
+
+        public static bool IsAppCaptureMuted(int pid)
+        {
+            lock (_muteLock)
+            {
+                if (_mutedPids.Contains(pid)) return true;
+            }
+
+            try
+            {
+                using var enumerator = new MMDeviceEnumerator();
+                var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
+                foreach (var device in devices)
+                {
+                    var sm = device.AudioSessionManager;
+                    if (sm == null) continue;
+                    sm.RefreshSessions();
+                    var sessions = sm.Sessions;
+                    for (int i = 0; i < sessions.Count; i++)
+                    {
+                        if ((int)sessions[i].GetProcessID == pid && sessions[i].SimpleAudioVolume.Mute)
+                            return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        public static bool ToggleAppCaptureMute(int pid)
+        {
+            bool newMute;
+            lock (_muteLock)
+            {
+                if (_mutedPids.Contains(pid))
+                {
+                    _mutedPids.Remove(pid);
+                    newMute = false;
+                }
+                else
+                {
+                    _mutedPids.Add(pid);
+                    newMute = true;
+                }
+            }
+
+            try
+            {
+                using var enumerator = new MMDeviceEnumerator();
+                var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
+                foreach (var device in devices)
+                {
+                    var sm = device.AudioSessionManager;
+                    if (sm == null) continue;
+                    sm.RefreshSessions();
+                    var sessions = sm.Sessions;
+                    for (int i = 0; i < sessions.Count; i++)
+                    {
+                        if ((int)sessions[i].GetProcessID == pid)
+                        {
+                            try { sessions[i].SimpleAudioVolume.Mute = newMute; } catch { }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return newMute;
         }
     }
 }
