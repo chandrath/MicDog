@@ -6,10 +6,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using WpfSaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using WpfMessageBox = System.Windows.MessageBox;
 using MediaColor = System.Windows.Media.Color;
 using MicDog.Config;
 using MicDog.Core.Storage;
+using MicDog.UI.About;
 using MicDog.UI.Theme;
 
 namespace MicDog.UI.Settings
@@ -33,8 +35,7 @@ namespace MicDog.UI.Settings
         private void LoadMetadataAndSettings()
         {
             TxtAppTitle.Text = AppConfig.DisplayName;
-            TxtAppMeta.Text = $"v{AppConfig.Version} by {AppConfig.Developer} • {AppConfig.Vendor}";
-            TxtCopyright.Text = AppConfig.Copyright;
+            TxtAppMeta.Text = $"v{AppConfig.Version} by {AppConfig.Developer} • {AppConfig.Vendor} ({AppConfig.License})";
 
             var settings = UserSettingsManager.Current;
             ChkRunAtStartup.IsChecked = settings.RunAtStartup;
@@ -43,7 +44,7 @@ namespace MicDog.UI.Settings
             ChkAutoMuteOnIdle.IsChecked = settings.AutoMuteOnIdle;
             TxtIdleTimeout.Text = settings.AutoMuteIdleTimeoutMinutes.ToString();
 
-            // Set Overlay Mode
+            // Overlay Mode
             foreach (ComboBoxItem item in CmbOverlayMode.Items)
             {
                 if (string.Equals(item.Tag?.ToString(), settings.OverlayMode, StringComparison.OrdinalIgnoreCase))
@@ -53,7 +54,7 @@ namespace MicDog.UI.Settings
                 }
             }
 
-            // Set Theme
+            // Theme
             foreach (ComboBoxItem item in CmbTheme.Items)
             {
                 if (string.Equals(item.Tag?.ToString(), settings.Theme, StringComparison.OrdinalIgnoreCase))
@@ -150,6 +151,12 @@ namespace MicDog.UI.Settings
 
         private void OnCloseClicked(object sender, RoutedEventArgs e) => Hide();
 
+        private void OnAboutHeaderClicked(object sender, RoutedEventArgs e)
+        {
+            var about = new AboutWindow();
+            about.ShowDialog();
+        }
+
         private void OnOpenConfigFileClicked(object sender, RoutedEventArgs e)
         {
             try
@@ -178,22 +185,46 @@ namespace MicDog.UI.Settings
             }
         }
 
-        private void OnCreateDesktopShortcutClicked(object sender, RoutedEventArgs e)
+        private void OnCreateShortcutDialogClicked(object sender, RoutedEventArgs e)
         {
             try
             {
-                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                string shortcutPath = Path.Combine(desktop, $"{AppConfig.DisplayName} Toggle Mute.lnk");
                 string exePath = Environment.ProcessPath ?? string.Empty;
-
                 if (string.IsNullOrEmpty(exePath))
                 {
                     WpfMessageBox.Show("Cannot locate executable path.", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
-                CreateShortcut(shortcutPath, exePath, "--toggle-mute", "Instantly toggle microphone mute");
-                WpfMessageBox.Show($"Shortcut created on your Desktop:\n{shortcutPath}", "Shortcut Created", MessageBoxButton.OK, MessageBoxImage.Information);
+                // Interactive choice dialog
+                var result = WpfMessageBox.Show(
+                    "Which shortcut would you like to create?\n\n" +
+                    "• Yes: Toggle Mute (Default - toggles between muted and unmuted)\n" +
+                    "• No: Force Mute (Instantly engages mute)\n" +
+                    "• Cancel: Abort",
+                    "Select Shortcut Type",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question);
+
+                if (result == MessageBoxResult.Cancel) return;
+
+                string argument = result == MessageBoxResult.Yes ? "--toggle-mute" : "--mute";
+                string defaultName = result == MessageBoxResult.Yes ? "MicDog - Toggle Mute" : "MicDog - Force Mute";
+                string description = result == MessageBoxResult.Yes ? "Instantly toggle microphone mute" : "Instantly force microphone mute";
+
+                var saveDialog = new WpfSaveFileDialog
+                {
+                    Title = "Choose where to save the MicDog shortcut",
+                    Filter = "Windows Shortcut (*.lnk)|*.lnk",
+                    FileName = $"{defaultName}.lnk",
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+                };
+
+                if (saveDialog.ShowDialog() == true)
+                {
+                    CreateShortcut(saveDialog.FileName, exePath, argument, description);
+                    WpfMessageBox.Show($"Shortcut successfully created:\n{saveDialog.FileName}", "Shortcut Created", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
             }
             catch (Exception ex)
             {
@@ -213,6 +244,7 @@ namespace MicDog.UI.Settings
             shortcut.Arguments = arguments;
             shortcut.Description = description;
             shortcut.WorkingDirectory = Path.GetDirectoryName(targetPath);
+            shortcut.IconLocation = $"{targetPath},0";
             shortcut.Save();
         }
 

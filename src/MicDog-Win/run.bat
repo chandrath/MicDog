@@ -1,14 +1,18 @@
 @echo off
 setlocal
-title MicDog Runner
-
 cd /d "%~dp0"
-echo ========================================================
-echo  Starting MicDog (Tray and HUD Sentinel)...
-echo ========================================================
 
-dotnet run --project MicDog.csproj
-if %ERRORLEVEL% NEQ 0 (
-    echo [ERROR] MicDog failed to start.
-    pause
+REM Ensure Release binary is built
+if not exist "bin\Release\net10.0-windows\MicDog.exe" (
+    echo Building MicDog...
+    dotnet build MicDog.csproj -c Release --nologo -v q
+    if %ERRORLEVEL% NEQ 0 (
+        echo [ERROR] Build failed.
+        pause
+        exit /b %ERRORLEVEL%
+    )
 )
+
+REM Launch detached GUI process and close terminal immediately
+start "" "bin\Release\net10.0-windows\MicDog.exe"
+exit

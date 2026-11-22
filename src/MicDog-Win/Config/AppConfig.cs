@@ -11,6 +11,8 @@ namespace MicDog.Config
         public string DisplayName { get; set; } = "MicDog";
         public string Vendor { get; set; } = "Appsphinx";
         public string Developer { get; set; } = "Shree";
+        public string License { get; set; } = "GPL-3.0";
+        public string GitHubUrl { get; set; } = "https://github.com/Appsphinx/MicDog";
         public string CopyrightTemplate { get; set; } = "Copyright © {Year} Appsphinx. All rights reserved.";
         public string Version { get; set; } = "0.9.0.1";
         public string Description { get; set; } = "Real-time microphone usage monitor, privacy guard, and global mute manager for Windows.";
@@ -60,6 +62,8 @@ namespace MicDog.Config
         public static string DisplayName => _model.DisplayName;
         public static string Vendor => _model.Vendor;
         public static string Developer => _model.Developer;
+        public static string License => _model.License;
+        public static string GitHubUrl => _model.GitHubUrl;
         public static string Version => _model.Version;
         public static string Description => _model.Description;
         public static DevConfigIcons Icons => _model.Icons;

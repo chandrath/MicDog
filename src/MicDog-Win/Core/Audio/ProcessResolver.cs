@@ -4,6 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace MicDog.Core.Audio
 {
@@ -13,6 +16,7 @@ namespace MicDog.Core.Audio
         public string FriendlyName { get; set; } = "Unknown Application";
         public string ExecutablePath { get; set; } = string.Empty;
         public string ExecutableDirectory => !string.IsNullOrEmpty(ExecutablePath) ? Path.GetDirectoryName(ExecutablePath) ?? string.Empty : string.Empty;
+        public ImageSource? AppIconSource { get; set; }
     }
 
     public static class ProcessResolver
@@ -27,6 +31,9 @@ namespace MicDog.Core.Audio
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr hObject);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool DestroyIcon(IntPtr hIcon);
 
         private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
@@ -48,7 +55,6 @@ namespace MicDog.Core.Audio
                 string procName = proc.ProcessName;
                 details.FriendlyName = procName;
 
-                // Try to get executable path via Win32 QueryFullProcessImageName
                 string exePath = QueryProcessPath(processId);
                 if (string.IsNullOrEmpty(exePath))
                 {
@@ -57,9 +63,25 @@ namespace MicDog.Core.Audio
 
                 details.ExecutablePath = exePath;
 
-                // Get friendly name from FileDescription or MainWindowTitle
+                // Extract authentic application icon
                 if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
                 {
+                    try
+                    {
+                        using var sysIcon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+                        if (sysIcon != null)
+                        {
+                            IntPtr hIcon = sysIcon.Handle;
+                            var bmpSource = Imaging.CreateBitmapSourceFromHIcon(
+                                hIcon,
+                                System.Windows.Int32Rect.Empty,
+                                BitmapSizeOptions.FromEmptyOptions());
+                            bmpSource.Freeze();
+                            details.AppIconSource = bmpSource;
+                        }
+                    }
+                    catch { }
+
                     try
                     {
                         var vi = FileVersionInfo.GetVersionInfo(exePath);

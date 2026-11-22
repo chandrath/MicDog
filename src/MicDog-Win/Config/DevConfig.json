@@ -5,6 +5,8 @@
   "DisplayName": "MicDog",
   "Vendor": "Appsphinx",
   "Developer": "Shree",
+  "License": "GPL-3.0",
+  "GitHubUrl": "https://github.com/Appsphinx/MicDog",
   "CopyrightTemplate": "Copyright © {Year} Appsphinx. All rights reserved.",
   "Version": "0.9.0.1",
   "Description": "Real-time microphone usage monitor, privacy guard, and global mute manager for Windows.",
