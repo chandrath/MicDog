@@ -18,6 +18,14 @@ namespace MicDog.Config
         public string Description { get; set; } = "Real-time microphone usage monitor, privacy guard, and global mute manager for Windows.";
         public DevConfigIcons Icons { get; set; } = new();
         public DevConfigDefaultSettings DefaultSettings { get; set; } = new();
+        public DevConfigPrivacyLog PrivacyLog { get; set; } = new();
+    }
+
+    public class DevConfigPrivacyLog
+    {
+        public int MaxRecords { get; set; } = 1000;
+        public int RetentionDays { get; set; } = 365;
+        public int InitialDisplayCount { get; set; } = 30;
     }
 
     public class DevConfigIcons
@@ -68,6 +76,7 @@ namespace MicDog.Config
         public static string Description => _model.Description;
         public static DevConfigIcons Icons => _model.Icons;
         public static DevConfigDefaultSettings Defaults => _model.DefaultSettings;
+        public static DevConfigPrivacyLog PrivacyLog => _model.PrivacyLog;
 
         /// <summary>
         /// Evaluates copyright using the current device year dynamically.

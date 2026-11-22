@@ -17,7 +17,7 @@
     "TrayMuted": "Assets/Icons/tray_muted.ico"
   },
   "DefaultSettings": {
-    "Theme": "System",
+    "Theme": "Dark",
     "OverlayMode": "Persistent",
     "EnableOverlay": true,
     "OverlayDisplayDurationMs": 3500,
@@ -27,6 +27,11 @@
     "AutoMuteOnIdle": false,
     "AutoMuteIdleTimeoutMinutes": 10,
     "TrayBlinkMode": "PulseGlow"
+  },
+  "PrivacyLog": {
+    "MaxRecords": 1000,
+    "RetentionDays": 365,
+    "InitialDisplayCount": 30
   },
   "_guidance": {
     "frameworkOverrides": "If the framework or installer overrides version or name, update this DevConfig.json and run build.bat. Build scripts dynamically generate Inno Setup defines and assembly info from this file."

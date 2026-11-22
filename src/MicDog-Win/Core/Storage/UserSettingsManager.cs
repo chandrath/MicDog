@@ -8,7 +8,7 @@ namespace MicDog.Core.Storage
 {
     public class UserSettings
     {
-        public string Theme { get; set; } = "System";
+        public string Theme { get; set; } = "Dark";
         public string OverlayMode { get; set; } = "Persistent";
         public bool EnableOverlay { get; set; } = true;
         public int OverlayDisplayDurationMs { get; set; } = 3500;

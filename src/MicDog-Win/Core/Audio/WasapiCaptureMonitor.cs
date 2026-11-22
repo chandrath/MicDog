@@ -73,6 +73,7 @@ namespace MicDog.Core.Audio
                         var sessionManager = device.AudioSessionManager;
                         if (sessionManager == null) continue;
 
+                        sessionManager.RefreshSessions();
                         var sessions = sessionManager.Sessions;
                         for (int i = 0; i < sessions.Count; i++)
                         {

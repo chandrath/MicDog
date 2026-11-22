@@ -9,14 +9,16 @@ namespace MicDog.UI.Tray
     public class TrayIconManager : IDisposable
     {
         private readonly NotifyIcon _notifyIcon;
+        private readonly ContextMenuStrip _contextMenu;
         private readonly System.Windows.Forms.Timer _blinkTimer;
         private bool _blinkPhase;
         private bool _isRecording;
         private bool _isMuted;
+        private int _micCount = 1;
         private string _activeAppName = string.Empty;
 
         public event Action? ToggleMuteRequested;
-        public event Action? OpenSettingsRequested;
+        public event Action? OpenDashboardRequested;
         public event Action? ExitRequested;
         public event Action<string>? OverlayModeChanged;
 
@@ -26,46 +28,74 @@ namespace MicDog.UI.Tray
             {
                 Text = AppConfig.DisplayName,
                 Visible = true,
-                Icon = IconGenerator.CreateIdleIcon()
+                Icon = IconGenerator.CreateReadyIcon()
             };
+
+            _contextMenu = BuildContextMenu();
 
             _blinkTimer = new System.Windows.Forms.Timer { Interval = 650 };
             _blinkTimer.Tick += OnBlinkTimerTick;
 
-            BuildContextMenu();
-            _notifyIcon.DoubleClick += (s, e) => OpenSettingsRequested?.Invoke();
+            _notifyIcon.MouseUp += OnNotifyIconMouseUp;
+            _notifyIcon.DoubleClick += (s, e) => OpenDashboardRequested?.Invoke();
         }
 
-        private void BuildContextMenu()
+        private void OnNotifyIconMouseUp(object? sender, MouseEventArgs e)
         {
-            var menu = new ContextMenuStrip();
+            if (e.Button == MouseButtons.Left)
+            {
+                ToggleMuteRequested?.Invoke();
+            }
+            else if (e.Button == MouseButtons.Right)
+            {
+                ShowContextMenuAboveTaskbar();
+            }
+        }
 
-            var statusItem = new ToolStripMenuItem("Status: Idle") { Enabled = false };
-            var muteItem = new ToolStripMenuItem("Mute Microphone", null, (s, e) => ToggleMuteRequested?.Invoke());
+        private void ShowContextMenuAboveTaskbar()
+        {
+            var workingArea = Screen.PrimaryScreen?.WorkingArea ?? Screen.GetWorkingArea(Cursor.Position);
+            var cursorPos = Cursor.Position;
+            var prefSize = _contextMenu.PreferredSize;
 
-            // Overlay Layout Submenu
-            var overlaySubMenu = new ToolStripMenuItem("Screen Overlay");
-            var itemPersistent = new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent"));
-            var itemAutoDismiss = new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss"));
-            var itemDisabled = new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled"));
+            int x = Math.Max(workingArea.Left + 8, Math.Min(cursorPos.X - (prefSize.Width / 2), workingArea.Right - prefSize.Width - 8));
+            int y = Math.Max(workingArea.Top + 8, workingArea.Bottom - prefSize.Height - 8);
 
-            overlaySubMenu.DropDownItems.Add(itemPersistent);
-            overlaySubMenu.DropDownItems.Add(itemAutoDismiss);
-            overlaySubMenu.DropDownItems.Add(itemDisabled);
+            _contextMenu.Show(x, y);
+        }
 
-            var settingsItem = new ToolStripMenuItem("Settings...", null, (s, e) => OpenSettingsRequested?.Invoke());
-            var exitItem = new ToolStripMenuItem("Exit", null, (s, e) => ExitRequested?.Invoke());
+        private ContextMenuStrip BuildContextMenu()
+        {
+            var menu = new ContextMenuStrip
+            {
+                ShowImageMargin = false,
+                ShowCheckMargin = false,
+                BackColor = Color.FromArgb(24, 24, 29),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
+                Renderer = new ToolStripProfessionalRenderer(new ModernDarkColorTable())
+            };
+
+            var statusItem = new ToolStripMenuItem("Status: Ready (Safe)") { Enabled = false, ForeColor = Color.FromArgb(56, 189, 248) };
+            var muteItem = new ToolStripMenuItem("Mute Microphone", null, (s, e) => ToggleMuteRequested?.Invoke()) { ForeColor = Color.White };
+
+            var overlaySubMenu = new ToolStripMenuItem("Screen Overlay") { ForeColor = Color.White };
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")) { ForeColor = Color.White });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss")) { ForeColor = Color.White });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled")) { ForeColor = Color.White });
+
+            var dashItem = new ToolStripMenuItem("Audio Dashboard & Privacy...", null, (s, e) => OpenDashboardRequested?.Invoke()) { ForeColor = Color.White, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+            var exitItem = new ToolStripMenuItem("Exit MicDog", null, (s, e) => ExitRequested?.Invoke()) { ForeColor = Color.FromArgb(248, 113, 113) };
 
             menu.Items.Add(statusItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(muteItem);
             menu.Items.Add(overlaySubMenu);
-            menu.Items.Add(settingsItem);
+            menu.Items.Add(dashItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(exitItem);
 
-            _notifyIcon.ContextMenuStrip = menu;
-            UpdateOverlaySubMenuChecks();
+            return menu;
         }
 
         private void SetOverlayMode(string mode)
@@ -79,50 +109,53 @@ namespace MicDog.UI.Tray
 
         public void UpdateOverlaySubMenuChecks()
         {
-            if (_notifyIcon.ContextMenuStrip == null) return;
-            if (_notifyIcon.ContextMenuStrip.Items.Count > 3 &&
-                _notifyIcon.ContextMenuStrip.Items[3] is ToolStripMenuItem overlaySubMenu)
+            if (_contextMenu.Items.Count > 3 && _contextMenu.Items[3] is ToolStripMenuItem overlaySubMenu)
             {
                 string currentMode = UserSettingsManager.Current.OverlayMode;
                 foreach (ToolStripItem item in overlaySubMenu.DropDownItems)
                 {
                     if (item is ToolStripMenuItem mi)
                     {
-                        if (mi.Text?.Contains("Stay Visible") == true && currentMode == "Persistent") mi.Checked = true;
-                        else if (mi.Text?.Contains("Auto-Dismiss") == true && currentMode == "AutoDismiss") mi.Checked = true;
-                        else if (mi.Text?.Contains("Disabled") == true && currentMode == "Disabled") mi.Checked = true;
-                        else mi.Checked = false;
+                        bool isChecked = (mi.Text?.Contains("Stay Visible") == true && currentMode == "Persistent") ||
+                                         (mi.Text?.Contains("Auto-Dismiss") == true && currentMode == "AutoDismiss") ||
+                                         (mi.Text?.Contains("Disabled") == true && currentMode == "Disabled");
+                        mi.Text = (isChecked ? "✓ " : "   ") + mi.Text?.TrimStart('✓', ' ');
                     }
                 }
             }
         }
 
-        public void UpdateState(bool isRecording, bool isMuted, string activeApp = "")
+        public void UpdateState(bool isRecording, bool isMuted, int micCount, string activeApp = "")
         {
             _isRecording = isRecording;
             _isMuted = isMuted;
+            _micCount = micCount;
             _activeAppName = activeApp;
 
             if (_isMuted)
             {
                 _blinkTimer.Stop();
                 _notifyIcon.Icon = IconGenerator.CreateMutedIcon();
-                _notifyIcon.Text = $"{AppConfig.DisplayName} - Muted";
+                _notifyIcon.Text = $"{AppConfig.DisplayName} - Muted (Click to Unmute)";
             }
             else if (_isRecording)
             {
-                if (!_blinkTimer.Enabled)
-                    _blinkTimer.Start();
-
+                if (!_blinkTimer.Enabled) _blinkTimer.Start();
                 _notifyIcon.Icon = IconGenerator.CreateRecordingIcon(_blinkPhase);
                 string appText = string.IsNullOrEmpty(activeApp) ? "Active Recording" : activeApp;
-                _notifyIcon.Text = $"{AppConfig.DisplayName} - {appText}";
+                _notifyIcon.Text = $"{AppConfig.DisplayName} - {appText} (Click to Mute)";
+            }
+            else if (micCount == 0)
+            {
+                _blinkTimer.Stop();
+                _notifyIcon.Icon = IconGenerator.CreateNoMicIcon();
+                _notifyIcon.Text = $"{AppConfig.DisplayName} - No Microphone Detected";
             }
             else
             {
                 _blinkTimer.Stop();
-                _notifyIcon.Icon = IconGenerator.CreateIdleIcon();
-                _notifyIcon.Text = $"{AppConfig.DisplayName} - Idle";
+                _notifyIcon.Icon = IconGenerator.CreateReadyIcon();
+                _notifyIcon.Text = $"{AppConfig.DisplayName} - Ready (Click to Mute)";
             }
 
             UpdateContextMenuText();
@@ -139,25 +172,35 @@ namespace MicDog.UI.Tray
 
         private void UpdateContextMenuText()
         {
-            if (_notifyIcon.ContextMenuStrip == null) return;
+            if (_contextMenu.Items.Count < 3) return;
 
-            var statusItem = _notifyIcon.ContextMenuStrip.Items[0] as ToolStripMenuItem;
-            var muteItem = _notifyIcon.ContextMenuStrip.Items[2] as ToolStripMenuItem;
-
-            if (statusItem != null)
+            if (_contextMenu.Items[0] is ToolStripMenuItem statusItem)
             {
                 if (_isMuted)
+                {
                     statusItem.Text = "Status: Microphone Muted";
+                    statusItem.ForeColor = Color.FromArgb(248, 113, 113);
+                }
                 else if (_isRecording)
+                {
                     statusItem.Text = $"Recording: {(_activeAppName.Length > 0 ? _activeAppName : "In Use")}";
+                    statusItem.ForeColor = Color.FromArgb(239, 68, 68);
+                }
+                else if (_micCount == 0)
+                {
+                    statusItem.Text = "Status: No Microphone Detected";
+                    statusItem.ForeColor = Color.FromArgb(251, 191, 36);
+                }
                 else
-                    statusItem.Text = "Status: Idle (Mic Safe)";
+                {
+                    statusItem.Text = "Status: Ready (Safe)";
+                    statusItem.ForeColor = Color.FromArgb(52, 199, 89);
+                }
             }
 
-            if (muteItem != null)
+            if (_contextMenu.Items[2] is ToolStripMenuItem muteItem)
             {
                 muteItem.Text = _isMuted ? "Unmute Microphone" : "Mute Microphone";
-                muteItem.Checked = _isMuted;
             }
 
             UpdateOverlaySubMenuChecks();
@@ -169,6 +212,24 @@ namespace MicDog.UI.Tray
             _blinkTimer.Dispose();
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
+            _contextMenu.Dispose();
         }
+    }
+
+    internal class ModernDarkColorTable : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground => Color.FromArgb(24, 24, 29);
+        public override Color ImageMarginGradientBegin => Color.FromArgb(24, 24, 29);
+        public override Color ImageMarginGradientMiddle => Color.FromArgb(24, 24, 29);
+        public override Color ImageMarginGradientEnd => Color.FromArgb(24, 24, 29);
+        public override Color MenuBorder => Color.FromArgb(60, 255, 255, 255);
+        public override Color MenuItemBorder => Color.Transparent;
+        public override Color MenuItemSelected => Color.FromArgb(45, 45, 55);
+        public override Color MenuItemSelectedGradientBegin => Color.FromArgb(45, 45, 55);
+        public override Color MenuItemSelectedGradientEnd => Color.FromArgb(45, 45, 55);
+        public override Color MenuItemPressedGradientBegin => Color.FromArgb(35, 35, 45);
+        public override Color MenuItemPressedGradientEnd => Color.FromArgb(35, 35, 45);
+        public override Color SeparatorDark => Color.FromArgb(50, 255, 255, 255);
+        public override Color SeparatorLight => Color.Transparent;
     }
 }

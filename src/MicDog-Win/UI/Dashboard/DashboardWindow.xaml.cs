@@ -1,0 +1,518 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Navigation;
+using WpfSaveFileDialog = Microsoft.Win32.SaveFileDialog;
+using WpfMessageBox = System.Windows.MessageBox;
+using WpfProgressBar = System.Windows.Controls.ProgressBar;
+using WpfBrush = System.Windows.Media.Brush;
+using WpfBrushes = System.Windows.Media.Brushes;
+using WpfColor = System.Windows.Media.Color;
+using WpfOrientation = System.Windows.Controls.Orientation;
+using WpfHorizontalAlignment = System.Windows.HorizontalAlignment;
+using SolidColorBrush = System.Windows.Media.SolidColorBrush;
+using MicDog.Config;
+using MicDog.Core.Audio;
+using MicDog.Core.Privacy;
+using MicDog.Core.Storage;
+using MicDog.UI.Theme;
+
+namespace MicDog.UI.Dashboard
+{
+    public partial class DashboardWindow : Window
+    {
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+        private readonly WasapiDeviceManager _deviceManager;
+        private int _displayedHistoryCount;
+        private int _currentTabIndex;
+        private bool _isRecordingHotkey;
+        private string _recordedHotkey = "Ctrl+Alt+M";
+        private readonly Dictionary<string, WpfProgressBar> _meterBars = new();
+
+        public event Action? SettingsChanged;
+        public event Action? MuteToggleRequested;
+
+        public DashboardWindow()
+        {
+            InitializeComponent();
+            _deviceManager = new WasapiDeviceManager();
+            _deviceManager.MetersUpdated += OnDeviceMetersUpdated;
+
+            _displayedHistoryCount = AppConfig.PrivacyLog.InitialDisplayCount;
+
+            Loaded += OnWindowLoaded;
+            Closing += (s, e) => { e.Cancel = true; Hide(); _deviceManager.StopMonitoring(); };
+        }
+
+        private void OnWindowLoaded(object sender, RoutedEventArgs e)
+        {
+            LoadSettings();
+            string savedTheme = UserSettingsManager.Current.Theme;
+            ApplyTheme(savedTheme);
+
+            CmbTheme.SelectionChanged += (s, args) =>
+            {
+                if (CmbTheme.SelectedItem is ComboBoxItem item && item.Tag is string thm)
+                {
+                    ApplyTheme(thm);
+                }
+            };
+
+            SystemThemeWatcher.ThemeChanged += isLight =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    if (UserSettingsManager.Current.Theme.Equals("System", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ApplyTheme("System");
+                    }
+                });
+            };
+
+            LoadDevices();
+            LoadHistory();
+            _deviceManager.StartMonitoring();
+        }
+
+        public void ApplyTheme(string theme)
+        {
+            bool isLight = theme.Equals("Light", StringComparison.OrdinalIgnoreCase);
+            if (theme.Equals("System", StringComparison.OrdinalIgnoreCase))
+            {
+                isLight = SystemThemeWatcher.IsSystemLightTheme();
+            }
+
+            if (isLight)
+            {
+                Resources["WindowBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(248, 250, 252));
+                Resources["CardBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(255, 255, 255));
+                Resources["CardSubtleBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(241, 245, 249));
+                Resources["BorderBrush"] = new SolidColorBrush(WpfColor.FromRgb(226, 232, 240));
+                Resources["TextPrimaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(15, 23, 42));
+                Resources["TextSecondaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(100, 116, 139));
+                Resources["AccentBrush"] = new SolidColorBrush(WpfColor.FromRgb(2, 132, 199));
+                Resources["ButtonBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(241, 245, 249));
+                Resources["ButtonHoverBrush"] = new SolidColorBrush(WpfColor.FromRgb(226, 232, 240));
+                Resources["InputBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(255, 255, 255));
+            }
+            else
+            {
+                Resources["WindowBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(14, 14, 18));
+                Resources["CardBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(24, 24, 29));
+                Resources["CardSubtleBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(20, 20, 24));
+                Resources["BorderBrush"] = new SolidColorBrush(WpfColor.FromArgb(41, 255, 255, 255));
+                Resources["TextPrimaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(255, 255, 255));
+                Resources["TextSecondaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(148, 163, 184));
+                Resources["AccentBrush"] = new SolidColorBrush(WpfColor.FromRgb(56, 189, 248));
+                Resources["ButtonBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(34, 34, 41));
+                Resources["ButtonHoverBrush"] = new SolidColorBrush(WpfColor.FromRgb(51, 51, 63));
+                Resources["InputBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(36, 36, 44));
+            }
+
+            UpdateTitleBarTheme(isLight);
+            SetActiveTab(_currentTabIndex);
+            LoadDevices();
+            LoadHistory();
+        }
+
+        private void UpdateTitleBarTheme(bool isLight)
+        {
+            try
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    int darkMode = isLight ? 0 : 1;
+                    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(int));
+                }
+            }
+            catch { }
+        }
+
+        #region Segmented Navigation Bar
+        private void SetActiveTab(int tabIndex)
+        {
+            _currentTabIndex = tabIndex;
+            ViewDevices.Visibility = tabIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ViewHistory.Visibility = tabIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+            ViewSettings.Visibility = tabIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+            ViewAbout.Visibility = tabIndex == 3 ? Visibility.Visible : Visibility.Collapsed;
+
+            var activeBg = (WpfBrush)FindResource("ButtonBgBrush");
+            var inactiveBg = WpfBrushes.Transparent;
+            var activeFg = (WpfBrush)FindResource("TextPrimaryBrush");
+            var inactiveFg = (WpfBrush)FindResource("TextSecondaryBrush");
+
+            NavBtnDevices.Background = tabIndex == 0 ? activeBg : inactiveBg;
+            NavBtnDevices.Foreground = tabIndex == 0 ? activeFg : inactiveFg;
+
+            NavBtnHistory.Background = tabIndex == 1 ? activeBg : inactiveBg;
+            NavBtnHistory.Foreground = tabIndex == 1 ? activeFg : inactiveFg;
+
+            NavBtnSettings.Background = tabIndex == 2 ? activeBg : inactiveBg;
+            NavBtnSettings.Foreground = tabIndex == 2 ? activeFg : inactiveFg;
+
+            NavBtnAbout.Background = tabIndex == 3 ? activeBg : inactiveBg;
+            NavBtnAbout.Foreground = tabIndex == 3 ? activeFg : inactiveFg;
+
+            if (tabIndex == 0) _deviceManager.StartMonitoring();
+            else _deviceManager.StopMonitoring();
+
+            if (tabIndex == 1) LoadHistory();
+        }
+
+        private void OnNavDevicesClicked(object sender, RoutedEventArgs e) => SetActiveTab(0);
+        private void OnNavHistoryClicked(object sender, RoutedEventArgs e) => SetActiveTab(1);
+        private void OnNavSettingsClicked(object sender, RoutedEventArgs e) => SetActiveTab(2);
+        private void OnNavAboutClicked(object sender, RoutedEventArgs e) => SetActiveTab(3);
+        #endregion
+
+        #region Microphones Hub & Live Meters
+        private void LoadDevices()
+        {
+            DeviceListContainer.Children.Clear();
+            _meterBars.Clear();
+
+            var devices = _deviceManager.GetConnectedDevices();
+            if (devices.Count == 0)
+            {
+                DeviceListContainer.Children.Add(new TextBlock
+                {
+                    Text = "No active audio capture devices found.",
+                    Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
+                    Margin = new Thickness(0, 14, 0, 0),
+                    FontSize = 13
+                });
+                return;
+            }
+
+            foreach (var d in devices)
+            {
+                var card = new Border
+                {
+                    Background = (WpfBrush)FindResource("CardBgBrush"),
+                    BorderBrush = (WpfBrush)FindResource("BorderBrush"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(16, 12, 16, 12),
+                    Margin = new Thickness(0, 0, 0, 10)
+                };
+
+                var grid = new Grid();
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                var headerPanel = new StackPanel { Orientation = WpfOrientation.Horizontal };
+                headerPanel.Children.Add(new TextBlock
+                {
+                    Text = d.Name,
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = 14,
+                    Foreground = (WpfBrush)FindResource("TextPrimaryBrush")
+                });
+
+                if (d.IsDefault)
+                {
+                    var badge = new Border
+                    {
+                        Background = new SolidColorBrush(WpfColor.FromArgb(40, 56, 189, 248)),
+                        CornerRadius = new CornerRadius(4),
+                        Padding = new Thickness(6, 2, 6, 2),
+                        Margin = new Thickness(10, 0, 0, 0),
+                        Child = new TextBlock { Text = "DEFAULT MIC", FontSize = 10, Foreground = (WpfBrush)FindResource("AccentBrush"), FontWeight = FontWeights.Bold }
+                    };
+                    headerPanel.Children.Add(badge);
+                }
+
+                var meter = new WpfProgressBar
+                {
+                    Height = 8,
+                    Margin = new Thickness(0, 10, 0, 2),
+                    Minimum = 0,
+                    Maximum = 1.0,
+                    Value = d.PeakLevel,
+                    Foreground = new SolidColorBrush(WpfColor.FromRgb(52, 199, 89)),
+                    Background = new SolidColorBrush(WpfColor.FromArgb(35, 128, 128, 128)),
+                    BorderThickness = new Thickness(0)
+                };
+
+                _meterBars[d.Id] = meter;
+
+                Grid.SetRow(headerPanel, 0);
+                Grid.SetRow(meter, 1);
+                grid.Children.Add(headerPanel);
+                grid.Children.Add(meter);
+                card.Child = grid;
+
+                DeviceListContainer.Children.Add(card);
+            }
+        }
+
+        private void OnDeviceMetersUpdated(List<AudioDeviceInfo> devices)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                foreach (var d in devices)
+                {
+                    if (_meterBars.TryGetValue(d.Id, out var bar))
+                    {
+                        bar.Value = d.PeakLevel;
+                        if (d.PeakLevel > 0.85) bar.Foreground = new SolidColorBrush(WpfColor.FromRgb(255, 69, 58));
+                        else if (d.PeakLevel > 0.5) bar.Foreground = new SolidColorBrush(WpfColor.FromRgb(255, 179, 64));
+                        else bar.Foreground = new SolidColorBrush(WpfColor.FromRgb(52, 199, 89));
+                    }
+                }
+            });
+        }
+        #endregion
+
+        #region Privacy History
+        private void LoadHistory()
+        {
+            HistoryListContainer.Children.Clear();
+            var all = PrivacyHistoryManager.GetAllEntries();
+
+            TxtHistorySummary.Text = $"Microphone Access Log ({all.Count} entries)";
+
+            var displayed = all.Take(_displayedHistoryCount).ToList();
+            if (displayed.Count == 0)
+            {
+                HistoryListContainer.Children.Add(new TextBlock
+                {
+                    Text = "No microphone access recorded yet.",
+                    Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
+                    Margin = new Thickness(0, 24, 0, 0),
+                    FontSize = 13,
+                    HorizontalAlignment = WpfHorizontalAlignment.Center
+                });
+                BtnShowMore.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            foreach (var item in displayed)
+            {
+                var card = new Border
+                {
+                    Background = (WpfBrush)FindResource("CardBgBrush"),
+                    BorderBrush = (WpfBrush)FindResource("BorderBrush"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(14, 10, 14, 10),
+                    Margin = new Thickness(0, 0, 0, 8)
+                };
+
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var leftStack = new StackPanel();
+                leftStack.Children.Add(new TextBlock { Text = item.AppName, FontWeight = FontWeights.Bold, FontSize = 13.5, Foreground = (WpfBrush)FindResource("TextPrimaryBrush") });
+                leftStack.Children.Add(new TextBlock { Text = $"{item.MicrophoneDevice} • {item.FormattedTime}", FontSize = 11.5, Foreground = (WpfBrush)FindResource("TextSecondaryBrush"), Margin = new Thickness(0, 2, 0, 0) });
+
+                var durBadge = new Border
+                {
+                    Background = item.IsActive ? new SolidColorBrush(WpfColor.FromArgb(40, 255, 69, 58)) : new SolidColorBrush(WpfColor.FromArgb(40, 56, 189, 248)),
+                    CornerRadius = new CornerRadius(6),
+                    Padding = new Thickness(8, 4, 8, 4),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock
+                    {
+                        Text = item.FormattedDuration,
+                        FontSize = 12,
+                        Foreground = item.IsActive ? new SolidColorBrush(WpfColor.FromRgb(255, 69, 58)) : (WpfBrush)FindResource("AccentBrush"),
+                        FontWeight = FontWeights.SemiBold
+                    }
+                };
+
+                Grid.SetColumn(leftStack, 0);
+                Grid.SetColumn(durBadge, 1);
+                grid.Children.Add(leftStack);
+                grid.Children.Add(durBadge);
+
+                card.Child = grid;
+                HistoryListContainer.Children.Add(card);
+            }
+
+            BtnShowMore.Visibility = all.Count > _displayedHistoryCount ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void OnShowMoreClicked(object sender, RoutedEventArgs e)
+        {
+            _displayedHistoryCount += AppConfig.PrivacyLog.InitialDisplayCount;
+            LoadHistory();
+        }
+
+        private void OnClearHistoryClicked(object sender, RoutedEventArgs e)
+        {
+            if (WpfMessageBox.Show("Are you sure you want to clear your microphone privacy history?", "Clear History", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                PrivacyHistoryManager.Clear();
+                LoadHistory();
+            }
+        }
+        #endregion
+
+        #region Settings & Actions
+        private void LoadSettings()
+        {
+            TxtAppTitle.Text = AppConfig.DisplayName;
+            TxtAboutVersion.Text = $"v{AppConfig.Version} by {AppConfig.Developer} • {AppConfig.Vendor}";
+
+            var s = UserSettingsManager.Current;
+            ChkRunAtStartup.IsChecked = s.RunAtStartup;
+            ChkEnableAudioFeedback.IsChecked = s.EnableAudioFeedback;
+            _recordedHotkey = s.MuteHotkey;
+            TxtHotkeyDisplay.Text = string.IsNullOrWhiteSpace(_recordedHotkey) ? "None (Click to set)" : _recordedHotkey;
+            ChkAutoMuteOnIdle.IsChecked = s.AutoMuteOnIdle;
+            TxtIdleTimeout.Text = s.AutoMuteIdleTimeoutMinutes.ToString();
+
+            foreach (ComboBoxItem item in CmbOverlayMode.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), s.OverlayMode, StringComparison.OrdinalIgnoreCase)) item.IsSelected = true;
+            }
+
+            foreach (ComboBoxItem item in CmbTheme.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), s.Theme, StringComparison.OrdinalIgnoreCase)) item.IsSelected = true;
+            }
+        }
+
+        private void OnSaveClicked(object sender, RoutedEventArgs e)
+        {
+            var s = UserSettingsManager.Current;
+            if (CmbOverlayMode.SelectedItem is ComboBoxItem o && o.Tag is string om)
+            {
+                s.OverlayMode = om;
+                s.EnableOverlay = om != "Disabled";
+            }
+            s.RunAtStartup = ChkRunAtStartup.IsChecked == true;
+            s.EnableAudioFeedback = ChkEnableAudioFeedback.IsChecked == true;
+            s.MuteHotkey = _recordedHotkey;
+            s.AutoMuteOnIdle = ChkAutoMuteOnIdle.IsChecked == true;
+            if (int.TryParse(TxtIdleTimeout.Text, out int t) && t > 0) s.AutoMuteIdleTimeoutMinutes = t;
+            if (CmbTheme.SelectedItem is ComboBoxItem th && th.Tag is string thm) s.Theme = thm;
+
+            UserSettingsManager.Save();
+            SettingsChanged?.Invoke();
+            WpfMessageBox.Show("Settings saved and applied successfully.", AppConfig.DisplayName, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void OnRecordHotkeyClicked(object sender, RoutedEventArgs e)
+        {
+            _isRecordingHotkey = true;
+            TxtHotkeyDisplay.Text = "⌨️ Press keys...";
+            Focus();
+        }
+
+        private void OnClearHotkeyClicked(object sender, RoutedEventArgs e)
+        {
+            _isRecordingHotkey = false;
+            _recordedHotkey = string.Empty;
+            TxtHotkeyDisplay.Text = "None (Click to set)";
+        }
+
+        protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+        {
+            if (_isRecordingHotkey)
+            {
+                e.Handled = true;
+                if (e.Key == System.Windows.Input.Key.Escape)
+                {
+                    _isRecordingHotkey = false;
+                    TxtHotkeyDisplay.Text = string.IsNullOrWhiteSpace(_recordedHotkey) ? "None (Click to set)" : _recordedHotkey;
+                    return;
+                }
+
+                var modifiers = System.Windows.Input.Keyboard.Modifiers;
+                var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+
+                if (key is System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl or System.Windows.Input.Key.LeftAlt or System.Windows.Input.Key.RightAlt or System.Windows.Input.Key.LeftShift or System.Windows.Input.Key.RightShift or System.Windows.Input.Key.LWin or System.Windows.Input.Key.RWin)
+                {
+                    return;
+                }
+
+                var parts = new List<string>();
+                if ((modifiers & System.Windows.Input.ModifierKeys.Control) != 0) parts.Add("Ctrl");
+                if ((modifiers & System.Windows.Input.ModifierKeys.Alt) != 0) parts.Add("Alt");
+                if ((modifiers & System.Windows.Input.ModifierKeys.Shift) != 0) parts.Add("Shift");
+                if ((modifiers & System.Windows.Input.ModifierKeys.Windows) != 0) parts.Add("Win");
+
+                parts.Add(key.ToString());
+                _recordedHotkey = string.Join("+", parts);
+                TxtHotkeyDisplay.Text = _recordedHotkey;
+                _isRecordingHotkey = false;
+                return;
+            }
+
+            base.OnPreviewKeyDown(e);
+        }
+
+        private void OnToggleMuteClicked(object sender, RoutedEventArgs e) => MuteToggleRequested?.Invoke();
+        private void OnCloseClicked(object sender, RoutedEventArgs e) => Hide();
+
+        private void OnOpenConfigFileClicked(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = UserSettingsManager.GetConfigFilePath(), UseShellExecute = true }); } catch { }
+        }
+
+        private void OnOpenConfigFolderClicked(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = UserSettingsManager.GetConfigDirPath(), UseShellExecute = true }); } catch { }
+        }
+
+        private void OnCreateShortcutDialogClicked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string exePath = Environment.ProcessPath ?? string.Empty;
+                var res = WpfMessageBox.Show("Create Toggle Mute shortcut (Yes) or Force Mute shortcut (No)?", "Shortcut Type", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                if (res == MessageBoxResult.Cancel) return;
+
+                string arg = res == MessageBoxResult.Yes ? "--toggle-mute" : "--mute";
+                string defName = res == MessageBoxResult.Yes ? "MicDog - Toggle Mute" : "MicDog - Force Mute";
+
+                var dlg = new WpfSaveFileDialog
+                {
+                    Title = "Save MicDog Shortcut",
+                    Filter = "Windows Shortcut (*.lnk)|*.lnk",
+                    FileName = $"{defName}.lnk",
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+                };
+
+                if (dlg.ShowDialog() == true)
+                {
+                    Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+                    if (shellType == null) return;
+                    dynamic? shell = Activator.CreateInstance(shellType);
+                    dynamic shortcut = shell!.CreateShortcut(dlg.FileName);
+                    shortcut.TargetPath = exePath;
+                    shortcut.Arguments = arg;
+                    shortcut.WorkingDirectory = Path.GetDirectoryName(exePath);
+                    shortcut.IconLocation = $"{exePath},0";
+                    shortcut.Save();
+                    WpfMessageBox.Show($"Shortcut created successfully:\n{dlg.FileName}", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                WpfMessageBox.Show($"Failed to create shortcut: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void OnRequestNavigate(object sender, RequestNavigateEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = e.Uri.AbsoluteUri, UseShellExecute = true }); e.Handled = true; } catch { }
+        }
+        #endregion
+    }
+}
