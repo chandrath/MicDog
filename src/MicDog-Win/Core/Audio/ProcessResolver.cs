@@ -2,50 +2,108 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace MicDog.Core.Audio
 {
+    public class AppProcessDetails
+    {
+        public int ProcessId { get; set; }
+        public string FriendlyName { get; set; } = "Unknown Application";
+        public string ExecutablePath { get; set; } = string.Empty;
+        public string ExecutableDirectory => !string.IsNullOrEmpty(ExecutablePath) ? Path.GetDirectoryName(ExecutablePath) ?? string.Empty : string.Empty;
+    }
+
     public static class ProcessResolver
     {
-        private static readonly ConcurrentDictionary<int, string> _cache = new();
+        private static readonly ConcurrentDictionary<int, AppProcessDetails> _cache = new();
 
-        public static string GetProcessFriendlyName(int processId)
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, [Out] StringBuilder lpExeName, ref int lpdwSize);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint processAccess, bool bInheritHandle, int processId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        public static AppProcessDetails GetDetails(int processId)
         {
             if (processId <= 0)
-                return "System Audio";
+            {
+                return new AppProcessDetails { ProcessId = processId, FriendlyName = "System Audio" };
+            }
 
-            if (_cache.TryGetValue(processId, out string? cached))
+            if (_cache.TryGetValue(processId, out var cached))
                 return cached;
+
+            var details = new AppProcessDetails { ProcessId = processId };
 
             try
             {
                 using var proc = Process.GetProcessById(processId);
-                string name = proc.ProcessName;
+                string procName = proc.ProcessName;
+                details.FriendlyName = procName;
 
-                // Attempt to get friendly window title or MainModule description
-                try
+                // Try to get executable path via Win32 QueryFullProcessImageName
+                string exePath = QueryProcessPath(processId);
+                if (string.IsNullOrEmpty(exePath))
                 {
-                    if (!string.IsNullOrWhiteSpace(proc.MainWindowTitle))
-                    {
-                        name = proc.MainWindowTitle;
-                    }
-                    else if (proc.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 } desc)
-                    {
-                        name = desc;
-                    }
-                }
-                catch
-                {
-                    // Access denied for elevated processes; fallback to ProcessName
+                    try { exePath = proc.MainModule?.FileName ?? string.Empty; } catch { }
                 }
 
-                _cache[processId] = name;
-                return name;
+                details.ExecutablePath = exePath;
+
+                // Get friendly name from FileDescription or MainWindowTitle
+                if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
+                {
+                    try
+                    {
+                        var vi = FileVersionInfo.GetVersionInfo(exePath);
+                        if (!string.IsNullOrWhiteSpace(vi.FileDescription))
+                        {
+                            details.FriendlyName = vi.FileDescription;
+                        }
+                    }
+                    catch { }
+                }
+
+                if (string.IsNullOrWhiteSpace(details.FriendlyName) && !string.IsNullOrWhiteSpace(proc.MainWindowTitle))
+                {
+                    details.FriendlyName = proc.MainWindowTitle;
+                }
             }
             catch
             {
-                return $"Process ({processId})";
+                details.FriendlyName = $"Process ({processId})";
             }
+
+            _cache[processId] = details;
+            return details;
+        }
+
+        private static string QueryProcessPath(int pid)
+        {
+            IntPtr hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (hProcess == IntPtr.Zero) return string.Empty;
+
+            try
+            {
+                var sb = new StringBuilder(1024);
+                int size = sb.Capacity;
+                if (QueryFullProcessImageName(hProcess, 0, sb, ref size))
+                {
+                    return sb.ToString();
+                }
+            }
+            finally
+            {
+                CloseHandle(hProcess);
+            }
+            return string.Empty;
         }
 
         public static void ClearCache() => _cache.Clear();

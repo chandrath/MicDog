@@ -16,6 +16,7 @@
   },
   "DefaultSettings": {
     "Theme": "System",
+    "OverlayMode": "Persistent",
     "EnableOverlay": true,
     "OverlayDisplayDurationMs": 3500,
     "EnableAudioFeedback": true,

@@ -7,43 +7,97 @@ namespace MicDog.UI.Tray
 {
     public static class IconGenerator
     {
-        public static Icon CreateIdleIcon() => GenerateIcon(Color.FromArgb(160, 160, 160), Color.Transparent, false);
-        public static Icon CreateRecordingIcon(bool pulse = false) => GenerateIcon(Color.FromArgb(235, 60, 60), pulse ? Color.FromArgb(255, 120, 120) : Color.FromArgb(220, 30, 30), false);
-        public static Icon CreateMutedIcon() => GenerateIcon(Color.FromArgb(120, 120, 120), Color.FromArgb(240, 50, 50), true);
+        public static Icon CreateIdleIcon()
+        {
+            return RenderBitmapToIcon(g =>
+            {
+                // Bold modern microphone in clean, high-contrast slate-white
+                using var micBrush = new SolidBrush(Color.FromArgb(235, 235, 240));
+                using var standPen = new Pen(Color.FromArgb(235, 235, 240), 3.5f)
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round
+                };
 
-        private static Icon GenerateIcon(Color micColor, Color accentColor, bool isMuted)
+                // Microphone Capsule (bold filled)
+                g.FillRoundedRectangle(micBrush, 9, 3, 14, 18, 7);
+
+                // Stand U-arc
+                g.DrawArc(standPen, 5, 8, 22, 16, 0, 180);
+
+                // Stand Stem & Base
+                g.DrawLine(standPen, 16, 24, 16, 29);
+                g.DrawLine(standPen, 9, 29, 23, 29);
+            });
+        }
+
+        public static Icon CreateRecordingIcon(bool pulsePhase)
+        {
+            return RenderBitmapToIcon(g =>
+            {
+                // Prominent Big Red Recording Dot (Industry Standard)
+                if (pulsePhase)
+                {
+                    // Luminous outer glow halo
+                    using var glowBrush = new SolidBrush(Color.FromArgb(110, 255, 59, 48));
+                    g.FillEllipse(glowBrush, 2, 2, 28, 28);
+
+                    // Vivid Core Red
+                    using var coreBrush = new SolidBrush(Color.FromArgb(255, 69, 58));
+                    g.FillEllipse(coreBrush, 5, 5, 22, 22);
+
+                    // Inner bright highlight for broadcast camera aesthetic
+                    using var hlBrush = new SolidBrush(Color.FromArgb(255, 140, 130));
+                    g.FillEllipse(hlBrush, 9, 9, 7, 7);
+                }
+                else
+                {
+                    // Slightly dimmer phase for clean blinking cadence
+                    using var dimBrush = new SolidBrush(Color.FromArgb(180, 24, 24));
+                    g.FillEllipse(dimBrush, 5, 5, 22, 22);
+                }
+            });
+        }
+
+        public static Icon CreateMutedIcon()
+        {
+            return RenderBitmapToIcon(g =>
+            {
+                // Muted slate silhouette with bold diagonal red slash
+                using var micBrush = new SolidBrush(Color.FromArgb(130, 130, 138));
+                using var standPen = new Pen(Color.FromArgb(130, 130, 138), 3f)
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round
+                };
+
+                g.FillRoundedRectangle(micBrush, 9, 3, 14, 18, 7);
+                g.DrawArc(standPen, 5, 8, 22, 16, 0, 180);
+                g.DrawLine(standPen, 16, 24, 16, 29);
+                g.DrawLine(standPen, 9, 29, 23, 29);
+
+                // Bold Red Slash
+                using var slashPen = new Pen(Color.FromArgb(255, 69, 58), 4f)
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round
+                };
+                g.DrawLine(slashPen, 4, 4, 28, 28);
+            });
+        }
+
+        private static Icon RenderBitmapToIcon(Action<Graphics> drawAction)
         {
             const int size = 32;
             using var bmp = new Bitmap(size, size);
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.Clear(Color.Transparent);
 
-                // Microphone Capsule
-                using var micBrush = new SolidBrush(micColor);
-                g.FillRoundedRectangle(micBrush, 10, 4, 12, 16, 6);
-
-                // Stand U-arc
-                using var standPen = new Pen(micColor, 2f);
-                g.DrawArc(standPen, 7, 10, 18, 12, 0, 180);
-
-                // Stand Base
-                g.DrawLine(standPen, 16, 22, 16, 27);
-                g.DrawLine(standPen, 11, 27, 21, 27);
-
-                if (isMuted)
-                {
-                    // Diagonal slash across the mic
-                    using var slashPen = new Pen(accentColor, 3f);
-                    g.DrawLine(slashPen, 5, 5, 27, 27);
-                }
-                else if (accentColor != Color.Transparent)
-                {
-                    // Recording Indicator Dot (bottom right)
-                    using var dotBrush = new SolidBrush(accentColor);
-                    g.FillEllipse(dotBrush, 20, 20, 10, 10);
-                }
+                drawAction(g);
             }
 
             IntPtr hIcon = bmp.GetHicon();
@@ -57,24 +111,22 @@ namespace MicDog.UI.Tray
                 if (!Directory.Exists(assetsDir))
                     Directory.CreateDirectory(assetsDir);
 
-                SaveIconIfMissing(Path.Combine(assetsDir, "app.ico"), CreateIdleIcon());
-                SaveIconIfMissing(Path.Combine(assetsDir, "tray_idle.ico"), CreateIdleIcon());
-                SaveIconIfMissing(Path.Combine(assetsDir, "tray_recording.ico"), CreateRecordingIcon());
-                SaveIconIfMissing(Path.Combine(assetsDir, "tray_muted.ico"), CreateMutedIcon());
+                SaveIcon(Path.Combine(assetsDir, "app.ico"), CreateIdleIcon());
+                SaveIcon(Path.Combine(assetsDir, "tray_idle.ico"), CreateIdleIcon());
+                SaveIcon(Path.Combine(assetsDir, "tray_recording.ico"), CreateRecordingIcon(true));
+                SaveIcon(Path.Combine(assetsDir, "tray_muted.ico"), CreateMutedIcon());
             }
-            catch
-            {
-                // Non-fatal if filesystem is restricted
-            }
+            catch { }
         }
 
-        private static void SaveIconIfMissing(string path, Icon icon)
+        private static void SaveIcon(string path, Icon icon)
         {
-            if (!File.Exists(path))
+            try
             {
                 using var fs = new FileStream(path, FileMode.Create);
                 icon.Save(fs);
             }
+            catch { }
         }
 
         private static void FillRoundedRectangle(this Graphics g, Brush brush, int x, int y, int width, int height, int radius)

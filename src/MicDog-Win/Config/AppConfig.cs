@@ -29,6 +29,7 @@ namespace MicDog.Config
     public class DevConfigDefaultSettings
     {
         public string Theme { get; set; } = "System";
+        public string OverlayMode { get; set; } = "Persistent";
         public bool EnableOverlay { get; set; } = true;
         public int OverlayDisplayDurationMs { get; set; } = 3500;
         public bool EnableAudioFeedback { get; set; } = true;

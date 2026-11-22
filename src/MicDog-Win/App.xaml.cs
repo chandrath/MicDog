@@ -41,7 +41,7 @@ namespace MicDog
                 return;
             }
 
-            // Ensure single instance for the UI/Tray daemon
+            // Single instance guard
             _singleInstanceManager = new SingleInstanceManager();
             if (!_singleInstanceManager.TryAcquireMutex())
             {
@@ -53,7 +53,7 @@ namespace MicDog
             _singleInstanceManager.StartIpcServer();
             _singleInstanceManager.CommandReceived += OnIpcCommandReceived;
 
-            // Generate icons if missing in Assets
+            // Generate bold modern icons in Assets
             string assetsDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Icons");
             IconGenerator.EnsureIconFilesExist(assetsDir);
 
@@ -75,18 +75,9 @@ namespace MicDog
 
                 // If not running, perform one-shot hardware action
                 using var muter = new GlobalAudioMuter();
-                if (cmd == "--toggle-mute" || cmd == "-t")
-                {
-                    muter.ToggleMute();
-                }
-                else if (cmd == "--mute")
-                {
-                    muter.SetMute(true);
-                }
-                else if (cmd == "--unmute")
-                {
-                    muter.SetMute(false);
-                }
+                if (cmd is "--toggle-mute" or "-t") muter.ToggleMute();
+                else if (cmd == "--mute") muter.SetMute(true);
+                else if (cmd == "--unmute") muter.SetMute(false);
                 return true;
             }
 
@@ -96,7 +87,7 @@ namespace MicDog
         private void InitializeServices()
         {
             _audioMuter = new GlobalAudioMuter();
-            _captureMonitor = new WasapiCaptureMonitor(1000);
+            _captureMonitor = new WasapiCaptureMonitor(800);
             _hudWindow = new MicHudWindow();
             _settingsWindow = new SettingsWindow();
             _trayManager = new TrayIconManager();
@@ -107,6 +98,10 @@ namespace MicDog
             _trayManager.ToggleMuteRequested += OnToggleMute;
             _trayManager.OpenSettingsRequested += ShowSettings;
             _trayManager.ExitRequested += ExitApplication;
+            _trayManager.OverlayModeChanged += mode => OnSettingsChanged();
+
+            // Wire HUD Actions
+            _hudWindow.MuteToggleRequested += OnToggleMute;
 
             // Wire Audio Monitor
             _captureMonitor.StateChanged += OnCaptureStateChanged;
@@ -121,7 +116,7 @@ namespace MicDog
             // Wire Settings Changed
             _settingsWindow.SettingsChanged += OnSettingsChanged;
 
-            // Wire Hotkey Window Interop Helper
+            // Wire Hotkey
             _hudWindow.Loaded += (s, e) =>
             {
                 var helper = new System.Windows.Interop.WindowInteropHelper(_hudWindow);
@@ -130,7 +125,7 @@ namespace MicDog
                 _hotkeyManager.Register(UserSettingsManager.Current.MuteHotkey);
             };
 
-            // Initialize Theme Watcher
+            // Wire System Theme
             SystemThemeWatcher.Initialize();
 
             // Initial State Sync
@@ -150,10 +145,12 @@ namespace MicDog
 
             SyncState();
 
+            var currentApp = _captureMonitor?.CurrentActiveApplications.FirstOrDefault();
+            string micDevice = _captureMonitor?.CurrentMicrophoneDevice ?? "Microphone";
+
             if (UserSettingsManager.Current.EnableOverlay && _hudWindow != null)
             {
-                string status = isMuted ? "Microphone Muted" : "Microphone Unmuted";
-                _hudWindow.ShowNotification(AppConfig.DisplayName, status, isMuted, UserSettingsManager.Current.OverlayDisplayDurationMs);
+                _hudWindow.ShowNotification(currentApp, micDevice, isMuted, UserSettingsManager.Current.OverlayMode, UserSettingsManager.Current.OverlayDisplayDurationMs);
             }
         }
 
@@ -163,13 +160,15 @@ namespace MicDog
             {
                 SyncState();
 
-                if (e.IsInUse && UserSettingsManager.Current.EnableOverlay && _hudWindow != null && _audioMuter?.IsMuted() == false)
+                if (e.IsInUse)
                 {
-                    string apps = e.ActiveApplications.Count > 0
-                        ? string.Join(", ", e.ActiveApplications)
-                        : "Application";
-
-                    _hudWindow.ShowNotification(apps, "is using the microphone", false, UserSettingsManager.Current.OverlayDisplayDurationMs);
+                    var topApp = e.ActiveApplications.FirstOrDefault();
+                    bool isMuted = _audioMuter?.IsMuted() ?? false;
+                    _hudWindow?.ShowNotification(topApp, e.MicrophoneDeviceName, isMuted, UserSettingsManager.Current.OverlayMode, UserSettingsManager.Current.OverlayDisplayDurationMs);
+                }
+                else
+                {
+                    _hudWindow?.HideNotification();
                 }
             });
         }
@@ -184,10 +183,8 @@ namespace MicDog
                     if (UserSettingsManager.Current.EnableAudioFeedback) EarconPlayer.PlayMuted();
                     SyncState();
 
-                    if (UserSettingsManager.Current.EnableOverlay && _hudWindow != null)
-                    {
-                        _hudWindow.ShowNotification(AppConfig.DisplayName, "Auto-muted due to inactivity", true, 4000);
-                    }
+                    var topApp = new AppProcessDetails { FriendlyName = AppConfig.DisplayName };
+                    _hudWindow?.ShowNotification(topApp, "Auto-muted due to inactivity", true, "AutoDismiss", 4000);
                 }
             });
         }
@@ -198,7 +195,7 @@ namespace MicDog
 
             bool isMuted = _audioMuter.IsMuted();
             bool isRecording = _captureMonitor.IsMicrophoneInUse;
-            string activeApp = _captureMonitor.CurrentActiveApplications.FirstOrDefault() ?? string.Empty;
+            string activeApp = _captureMonitor.CurrentActiveApplications.FirstOrDefault()?.FriendlyName ?? string.Empty;
 
             _trayManager.UpdateState(isRecording, isMuted, activeApp);
         }
@@ -237,6 +234,7 @@ namespace MicDog
             }
 
             _hotkeyManager?.Register(UserSettingsManager.Current.MuteHotkey);
+            _trayManager?.UpdateOverlaySubMenuChecks();
             SyncState();
         }
 

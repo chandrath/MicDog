@@ -9,6 +9,7 @@ namespace MicDog.Core.Storage
     public class UserSettings
     {
         public string Theme { get; set; } = "System";
+        public string OverlayMode { get; set; } = "Persistent";
         public bool EnableOverlay { get; set; } = true;
         public int OverlayDisplayDurationMs { get; set; } = 3500;
         public bool EnableAudioFeedback { get; set; } = true;
@@ -63,6 +64,7 @@ namespace MicDog.Core.Storage
             Current = new UserSettings
             {
                 Theme = AppConfig.Defaults.Theme,
+                OverlayMode = AppConfig.Defaults.OverlayMode,
                 EnableOverlay = AppConfig.Defaults.EnableOverlay,
                 OverlayDisplayDurationMs = AppConfig.Defaults.OverlayDisplayDurationMs,
                 EnableAudioFeedback = AppConfig.Defaults.EnableAudioFeedback,

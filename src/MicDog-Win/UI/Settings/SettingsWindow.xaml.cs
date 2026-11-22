@@ -1,21 +1,32 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
 using WpfMessageBox = System.Windows.MessageBox;
+using MediaColor = System.Windows.Media.Color;
 using MicDog.Config;
 using MicDog.Core.Storage;
+using MicDog.UI.Theme;
 
 namespace MicDog.UI.Settings
 {
     public partial class SettingsWindow : Window
     {
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
         public event Action? SettingsChanged;
 
         public SettingsWindow()
         {
             InitializeComponent();
+            Loaded += (s, e) => ApplyTitleBarTheme(UserSettingsManager.Current.Theme);
             LoadMetadataAndSettings();
         }
 
@@ -26,27 +37,97 @@ namespace MicDog.UI.Settings
             TxtCopyright.Text = AppConfig.Copyright;
 
             var settings = UserSettingsManager.Current;
-            ChkEnableOverlay.IsChecked = settings.EnableOverlay;
             ChkRunAtStartup.IsChecked = settings.RunAtStartup;
             ChkEnableAudioFeedback.IsChecked = settings.EnableAudioFeedback;
             TxtMuteHotkey.Text = settings.MuteHotkey;
             ChkAutoMuteOnIdle.IsChecked = settings.AutoMuteOnIdle;
             TxtIdleTimeout.Text = settings.AutoMuteIdleTimeoutMinutes.ToString();
 
-            foreach (ComboBoxItem item in CmbTheme.Items)
+            // Set Overlay Mode
+            foreach (ComboBoxItem item in CmbOverlayMode.Items)
             {
-                if (string.Equals(item.Content?.ToString(), settings.Theme, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(item.Tag?.ToString(), settings.OverlayMode, StringComparison.OrdinalIgnoreCase))
                 {
                     item.IsSelected = true;
                     break;
                 }
+            }
+
+            // Set Theme
+            foreach (ComboBoxItem item in CmbTheme.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), settings.Theme, StringComparison.OrdinalIgnoreCase))
+                {
+                    item.IsSelected = true;
+                    break;
+                }
+            }
+
+            ApplyThemePalette(settings.Theme);
+        }
+
+        private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (CmbTheme.SelectedItem is ComboBoxItem item && item.Tag is string theme)
+            {
+                ApplyThemePalette(theme);
+                ApplyTitleBarTheme(theme);
+            }
+        }
+
+        private void ApplyTitleBarTheme(string theme)
+        {
+            try
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd == IntPtr.Zero) return;
+
+                bool isLight = theme.Equals("Light", StringComparison.OrdinalIgnoreCase) ||
+                               (theme.Equals("System", StringComparison.OrdinalIgnoreCase) && SystemThemeWatcher.IsSystemLightTheme());
+
+                int useDarkMode = isLight ? 0 : 1;
+                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDarkMode, sizeof(int));
+            }
+            catch { }
+        }
+
+        private void ApplyThemePalette(string theme)
+        {
+            bool isLight = theme.Equals("Light", StringComparison.OrdinalIgnoreCase) ||
+                           (theme.Equals("System", StringComparison.OrdinalIgnoreCase) && SystemThemeWatcher.IsSystemLightTheme());
+
+            if (isLight)
+            {
+                Resources["WindowBgBrush"] = new SolidColorBrush(MediaColor.FromRgb(244, 244, 246));
+                Resources["CardBgBrush"] = new SolidColorBrush(MediaColor.FromRgb(255, 255, 255));
+                Resources["BorderBrush"] = new SolidColorBrush(MediaColor.FromArgb(50, 0, 0, 0));
+                Resources["TextPrimaryBrush"] = new SolidColorBrush(MediaColor.FromRgb(24, 24, 27));
+                Resources["TextSecondaryBrush"] = new SolidColorBrush(MediaColor.FromRgb(100, 100, 110));
+                Resources["ButtonBgBrush"] = new SolidColorBrush(MediaColor.FromRgb(230, 230, 235));
+                Resources["ButtonHoverBrush"] = new SolidColorBrush(MediaColor.FromRgb(215, 215, 222));
+            }
+            else
+            {
+                Resources["WindowBgBrush"] = new SolidColorBrush(MediaColor.FromRgb(24, 24, 27));
+                Resources["CardBgBrush"] = new SolidColorBrush(MediaColor.FromRgb(32, 32, 36));
+                Resources["BorderBrush"] = new SolidColorBrush(MediaColor.FromArgb(50, 255, 255, 255));
+                Resources["TextPrimaryBrush"] = new SolidColorBrush(MediaColor.FromRgb(250, 250, 250));
+                Resources["TextSecondaryBrush"] = new SolidColorBrush(MediaColor.FromRgb(161, 161, 170));
+                Resources["ButtonBgBrush"] = new SolidColorBrush(MediaColor.FromRgb(39, 39, 42));
+                Resources["ButtonHoverBrush"] = new SolidColorBrush(MediaColor.FromRgb(63, 63, 70));
             }
         }
 
         private void OnSaveClicked(object sender, RoutedEventArgs e)
         {
             var settings = UserSettingsManager.Current;
-            settings.EnableOverlay = ChkEnableOverlay.IsChecked == true;
+
+            if (CmbOverlayMode.SelectedItem is ComboBoxItem overlayItem && overlayItem.Tag is string overlayMode)
+            {
+                settings.OverlayMode = overlayMode;
+                settings.EnableOverlay = overlayMode != "Disabled";
+            }
+
             settings.RunAtStartup = ChkRunAtStartup.IsChecked == true;
             settings.EnableAudioFeedback = ChkEnableAudioFeedback.IsChecked == true;
             settings.MuteHotkey = TxtMuteHotkey.Text.Trim();
@@ -57,9 +138,9 @@ namespace MicDog.UI.Settings
                 settings.AutoMuteIdleTimeoutMinutes = timeout;
             }
 
-            if (CmbTheme.SelectedItem is ComboBoxItem selectedTheme)
+            if (CmbTheme.SelectedItem is ComboBoxItem selectedTheme && selectedTheme.Tag is string theme)
             {
-                settings.Theme = selectedTheme.Content?.ToString() ?? "System";
+                settings.Theme = theme;
             }
 
             UserSettingsManager.Save();
@@ -67,26 +148,15 @@ namespace MicDog.UI.Settings
             WpfMessageBox.Show("Settings saved and applied successfully.", AppConfig.DisplayName, MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private void OnCloseClicked(object sender, RoutedEventArgs e)
-        {
-            Hide();
-        }
+        private void OnCloseClicked(object sender, RoutedEventArgs e) => Hide();
 
         private void OnOpenConfigFileClicked(object sender, RoutedEventArgs e)
         {
             try
             {
                 string path = UserSettingsManager.GetConfigFilePath();
-                if (!File.Exists(path))
-                {
-                    UserSettingsManager.Save();
-                }
-
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = path,
-                    UseShellExecute = true
-                });
+                if (!File.Exists(path)) UserSettingsManager.Save();
+                Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
             }
             catch (Exception ex)
             {
@@ -99,16 +169,8 @@ namespace MicDog.UI.Settings
             try
             {
                 string dir = UserSettingsManager.GetConfigDirPath();
-                if (!Directory.Exists(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
-
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = dir,
-                    UseShellExecute = true
-                });
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
             }
             catch (Exception ex)
             {
@@ -141,10 +203,8 @@ namespace MicDog.UI.Settings
 
         private static void CreateShortcut(string shortcutPath, string targetPath, string arguments, string description)
         {
-            // Use WScript.Shell dynamically without requiring hard COM references
             Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
             if (shellType == null) return;
-
             dynamic? shell = Activator.CreateInstance(shellType);
             if (shell == null) return;
 
@@ -158,7 +218,6 @@ namespace MicDog.UI.Settings
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // Minimize/hide rather than closing the whole app
             e.Cancel = true;
             Hide();
         }
