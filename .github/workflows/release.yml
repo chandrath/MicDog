@@ -1,0 +1,81 @@
+name: Build & Release MicDog
+
+on:
+  push:
+    tags:
+      - '*.*.*.*'
+      - 'v*.*.*.*'
+      - '*.*.*'
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Parse Version & Build Info
+        id: vars
+        shell: pwsh
+        run: |
+          $rawTag = "${{ github.ref_name }}"
+          if ([string]::IsNullOrWhiteSpace($rawTag)) {
+            $config = Get-Content "src/MicDog-Win/Config/DevConfig.json" | ConvertFrom-Json
+            $version = $config.Version
+          } else {
+            $version = $rawTag.TrimStart('v')
+          }
+          $buildNum = "${{ github.run_number }}"
+          Write-Host "Releasing version: $version (Build: $buildNum)"
+          echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+          echo "BUILD_NUM=$buildNum" >> $env:GITHUB_OUTPUT
+
+      - name: Build & Publish Self-Contained
+        shell: pwsh
+        run: |
+          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/win-x64-self
+
+      - name: Build & Publish Framework-Dependent (ReqDotNet10)
+        shell: pwsh
+        run: |
+          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained false -o publish/win-x64-reqdotnet10
+
+      - name: Compress Portables
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.vars.outputs.VERSION }}"
+          Compress-Archive -Path publish/win-x64-self/* -DestinationPath "MicDog-v$ver-win-x64-Portable.zip"
+          Compress-Archive -Path publish/win-x64-reqdotnet10/* -DestinationPath "MicDog-v$ver-win-x64-Portable-ReqDotNet10.zip"
+
+      - name: Compile Inno Setup Installers
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.vars.outputs.VERSION }}"
+          # Self-Contained Installer
+          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\publish\win-x64-self" "/O." "/FMicDog-v$ver-win-x64-Setup" "src/MicDog-Win/Installer/MicDog.iss"
+          # Framework-Dependent Installer
+          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\publish\win-x64-reqdotnet10" "/O." "/FMicDog-v$ver-win-x64-Setup-ReqDotNet10" "src/MicDog-Win/Installer/MicDog.iss"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: MicDog v${{ steps.vars.outputs.VERSION }}
+          draft: false
+          prerelease: false
+          files: |
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-x64-Setup.exe
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-x64-Portable.zip
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-x64-Setup-ReqDotNet10.exe
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-x64-Portable-ReqDotNet10.zip

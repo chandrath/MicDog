@@ -1,0 +1,31 @@
+{
+  "$schema": "./DevConfig.schema.json",
+  "AppId": "34294E25-68E8-4B6A-948D-A29C91A1FC16",
+  "AppName": "MicDog",
+  "DisplayName": "MicDog",
+  "Vendor": "Appsphinx",
+  "Developer": "Shree",
+  "CopyrightTemplate": "Copyright © {Year} Appsphinx. All rights reserved.",
+  "Version": "0.9.0.1",
+  "Description": "Real-time microphone usage monitor, privacy guard, and global mute manager for Windows.",
+  "Icons": {
+    "AppIcon": "Assets/Icons/app.ico",
+    "TrayIdle": "Assets/Icons/tray_idle.ico",
+    "TrayRecording": "Assets/Icons/tray_recording.ico",
+    "TrayMuted": "Assets/Icons/tray_muted.ico"
+  },
+  "DefaultSettings": {
+    "Theme": "System",
+    "EnableOverlay": true,
+    "OverlayDisplayDurationMs": 3500,
+    "EnableAudioFeedback": true,
+    "MuteHotkey": "Ctrl+Alt+M",
+    "RunAtStartup": false,
+    "AutoMuteOnIdle": false,
+    "AutoMuteIdleTimeoutMinutes": 10,
+    "TrayBlinkMode": "PulseGlow"
+  },
+  "_guidance": {
+    "frameworkOverrides": "If the framework or installer overrides version or name, update this DevConfig.json and run build.bat. Build scripts dynamically generate Inno Setup defines and assembly info from this file."
+  }
+}

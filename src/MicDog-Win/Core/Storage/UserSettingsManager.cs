@@ -1,0 +1,124 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using Microsoft.Win32;
+using MicDog.Config;
+
+namespace MicDog.Core.Storage
+{
+    public class UserSettings
+    {
+        public string Theme { get; set; } = "System";
+        public bool EnableOverlay { get; set; } = true;
+        public int OverlayDisplayDurationMs { get; set; } = 3500;
+        public bool EnableAudioFeedback { get; set; } = true;
+        public string MuteHotkey { get; set; } = "Ctrl+Alt+M";
+        public bool RunAtStartup { get; set; } = false;
+        public bool AutoMuteOnIdle { get; set; } = false;
+        public int AutoMuteIdleTimeoutMinutes { get; set; } = 10;
+        public string TrayBlinkMode { get; set; } = "PulseGlow";
+    }
+
+    public static class UserSettingsManager
+    {
+        private const string RunRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private static readonly string SettingsDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            AppConfig.Vendor,
+            AppConfig.AppName);
+
+        private static readonly string SettingsFile = Path.Combine(SettingsDir, "settings.json");
+
+        public static UserSettings Current { get; private set; } = new();
+
+        public static string GetConfigFilePath() => SettingsFile;
+        public static string GetConfigDirPath() => SettingsDir;
+
+        public static void Initialize()
+        {
+            try
+            {
+                if (!Directory.Exists(SettingsDir))
+                {
+                    Directory.CreateDirectory(SettingsDir);
+                }
+
+                if (File.Exists(SettingsFile))
+                {
+                    string json = File.ReadAllText(SettingsFile);
+                    var loaded = JsonSerializer.Deserialize<UserSettings>(json);
+                    if (loaded != null)
+                    {
+                        Current = loaded;
+                        return;
+                    }
+                }
+            }
+            catch
+            {
+                // Fallback to defaults
+            }
+
+            // Seed with SSOT Defaults
+            Current = new UserSettings
+            {
+                Theme = AppConfig.Defaults.Theme,
+                EnableOverlay = AppConfig.Defaults.EnableOverlay,
+                OverlayDisplayDurationMs = AppConfig.Defaults.OverlayDisplayDurationMs,
+                EnableAudioFeedback = AppConfig.Defaults.EnableAudioFeedback,
+                MuteHotkey = AppConfig.Defaults.MuteHotkey,
+                RunAtStartup = AppConfig.Defaults.RunAtStartup,
+                AutoMuteOnIdle = AppConfig.Defaults.AutoMuteOnIdle,
+                AutoMuteIdleTimeoutMinutes = AppConfig.Defaults.AutoMuteIdleTimeoutMinutes,
+                TrayBlinkMode = AppConfig.Defaults.TrayBlinkMode
+            };
+
+            Save();
+        }
+
+        public static void Save()
+        {
+            try
+            {
+                if (!Directory.Exists(SettingsDir))
+                    Directory.CreateDirectory(SettingsDir);
+
+                string json = JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(SettingsFile, json);
+                ApplyStartupRegistry(Current.RunAtStartup);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UserSettingsManager] Save failed: {ex.Message}");
+            }
+        }
+
+        public static void ApplyStartupRegistry(bool enable)
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, true);
+                if (key == null) return;
+
+                string exePath = Environment.ProcessPath ?? string.Empty;
+                if (string.IsNullOrEmpty(exePath)) return;
+
+                if (enable)
+                {
+                    key.SetValue(AppConfig.AppName, $"\"{exePath}\" --background");
+                }
+                else
+                {
+                    if (key.GetValue(AppConfig.AppName) != null)
+                    {
+                        key.DeleteValue(AppConfig.AppName, false);
+                    }
+                }
+            }
+            catch
+            {
+                // Non-fatal if registry write is restricted
+            }
+        }
+    }
+}

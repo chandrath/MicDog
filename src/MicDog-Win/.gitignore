@@ -1,0 +1,26 @@
+## Build and Output directories
+bin/
+obj/
+out/
+Output/
+publish/
+
+## Visual Studio & JetBrains Rider
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.idea/
+*.DotSettings.user
+
+## Temporary files & Logs
+*.log
+*.tmp
+*.bak
+Thumbs.db
+Desktop.ini
+
+## Inno Setup temporary files
+_ispack/
+*.iss.bak
