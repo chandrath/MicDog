@@ -8,9 +8,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Navigation;
-using WpfSaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using WpfMessageBox = System.Windows.MessageBox;
 using WpfProgressBar = System.Windows.Controls.ProgressBar;
+using WpfButton = System.Windows.Controls.Button;
+using WpfImage = System.Windows.Controls.Image;
 using WpfBrush = System.Windows.Media.Brush;
 using WpfBrushes = System.Windows.Media.Brushes;
 using WpfColor = System.Windows.Media.Color;
@@ -37,6 +38,8 @@ namespace MicDog.UI.Dashboard
         private int _currentTabIndex;
         private bool _isRecordingHotkey;
         private string _recordedHotkey = "Ctrl+Alt+M";
+        private List<AppProcessDetails> _activeSessions = new();
+        private string _activeMicName = "Default Microphone";
         private readonly Dictionary<string, WpfProgressBar> _meterBars = new();
 
         public event Action? SettingsChanged;
@@ -79,6 +82,7 @@ namespace MicDog.UI.Dashboard
                 });
             };
 
+            RenderActiveSessions();
             LoadDevices();
             LoadHistory();
             _deviceManager.StartMonitoring();
@@ -92,35 +96,38 @@ namespace MicDog.UI.Dashboard
                 isLight = SystemThemeWatcher.IsSystemLightTheme();
             }
 
+            void SetColor(string k, byte r, byte g, byte b, byte a = 255) => Resources[k] = new SolidColorBrush(WpfColor.FromArgb(a, r, g, b));
+
             if (isLight)
             {
-                Resources["WindowBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(248, 250, 252));
-                Resources["CardBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(255, 255, 255));
-                Resources["CardSubtleBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(241, 245, 249));
-                Resources["BorderBrush"] = new SolidColorBrush(WpfColor.FromRgb(226, 232, 240));
-                Resources["TextPrimaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(15, 23, 42));
-                Resources["TextSecondaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(100, 116, 139));
-                Resources["AccentBrush"] = new SolidColorBrush(WpfColor.FromRgb(2, 132, 199));
-                Resources["ButtonBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(241, 245, 249));
-                Resources["ButtonHoverBrush"] = new SolidColorBrush(WpfColor.FromRgb(226, 232, 240));
-                Resources["InputBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(255, 255, 255));
+                SetColor("WindowBgBrush", 248, 250, 252);
+                SetColor("CardBgBrush", 255, 255, 255);
+                SetColor("CardSubtleBgBrush", 241, 245, 249);
+                SetColor("BorderBrush", 226, 232, 240);
+                SetColor("TextPrimaryBrush", 15, 23, 42);
+                SetColor("TextSecondaryBrush", 100, 116, 139);
+                SetColor("AccentBrush", 2, 132, 199);
+                SetColor("ButtonBgBrush", 241, 245, 249);
+                SetColor("ButtonHoverBrush", 226, 232, 240);
+                SetColor("InputBgBrush", 255, 255, 255);
             }
             else
             {
-                Resources["WindowBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(14, 14, 18));
-                Resources["CardBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(24, 24, 29));
-                Resources["CardSubtleBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(20, 20, 24));
-                Resources["BorderBrush"] = new SolidColorBrush(WpfColor.FromArgb(41, 255, 255, 255));
-                Resources["TextPrimaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(255, 255, 255));
-                Resources["TextSecondaryBrush"] = new SolidColorBrush(WpfColor.FromRgb(148, 163, 184));
-                Resources["AccentBrush"] = new SolidColorBrush(WpfColor.FromRgb(56, 189, 248));
-                Resources["ButtonBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(34, 34, 41));
-                Resources["ButtonHoverBrush"] = new SolidColorBrush(WpfColor.FromRgb(51, 51, 63));
-                Resources["InputBgBrush"] = new SolidColorBrush(WpfColor.FromRgb(36, 36, 44));
+                SetColor("WindowBgBrush", 14, 14, 18);
+                SetColor("CardBgBrush", 24, 24, 29);
+                SetColor("CardSubtleBgBrush", 20, 20, 24);
+                SetColor("BorderBrush", 255, 255, 255, 41);
+                SetColor("TextPrimaryBrush", 255, 255, 255);
+                SetColor("TextSecondaryBrush", 148, 163, 184);
+                SetColor("AccentBrush", 56, 189, 248);
+                SetColor("ButtonBgBrush", 34, 34, 41);
+                SetColor("ButtonHoverBrush", 51, 51, 63);
+                SetColor("InputBgBrush", 36, 36, 44);
             }
 
             UpdateTitleBarTheme(isLight);
             SetActiveTab(_currentTabIndex);
+            RenderActiveSessions();
             LoadDevices();
             LoadHistory();
         }
@@ -153,17 +160,11 @@ namespace MicDog.UI.Dashboard
             var activeFg = (WpfBrush)FindResource("TextPrimaryBrush");
             var inactiveFg = (WpfBrush)FindResource("TextSecondaryBrush");
 
-            NavBtnDevices.Background = tabIndex == 0 ? activeBg : inactiveBg;
-            NavBtnDevices.Foreground = tabIndex == 0 ? activeFg : inactiveFg;
-
-            NavBtnHistory.Background = tabIndex == 1 ? activeBg : inactiveBg;
-            NavBtnHistory.Foreground = tabIndex == 1 ? activeFg : inactiveFg;
-
-            NavBtnSettings.Background = tabIndex == 2 ? activeBg : inactiveBg;
-            NavBtnSettings.Foreground = tabIndex == 2 ? activeFg : inactiveFg;
-
-            NavBtnAbout.Background = tabIndex == 3 ? activeBg : inactiveBg;
-            NavBtnAbout.Foreground = tabIndex == 3 ? activeFg : inactiveFg;
+            void StyleNav(WpfButton btn, bool active) { btn.Background = active ? activeBg : inactiveBg; btn.Foreground = active ? activeFg : inactiveFg; }
+            StyleNav(NavBtnDevices, tabIndex == 0);
+            StyleNav(NavBtnHistory, tabIndex == 1);
+            StyleNav(NavBtnSettings, tabIndex == 2);
+            StyleNav(NavBtnAbout, tabIndex == 3);
 
             if (tabIndex == 0) _deviceManager.StartMonitoring();
             else _deviceManager.StopMonitoring();
@@ -178,6 +179,103 @@ namespace MicDog.UI.Dashboard
         #endregion
 
         #region Microphones Hub & Live Meters
+        public void UpdateActiveSessions(IReadOnlyList<AppProcessDetails> apps, string micName)
+        {
+            _activeSessions = apps.ToList();
+            _activeMicName = micName;
+            Dispatcher.Invoke(RenderActiveSessions);
+        }
+
+        private void RenderActiveSessions()
+        {
+            if (ActiveSessionsContainer == null) return;
+            ActiveSessionsContainer.Children.Clear();
+            TxtActiveSessionCount.Text = $"{_activeSessions.Count} Active";
+
+            if (_activeSessions.Count == 0)
+            {
+                ActiveSessionsContainer.Children.Add(new TextBlock
+                {
+                    Text = "🛡️ All microphones idle — No applications currently capturing audio.",
+                    Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
+                    FontSize = 12.5,
+                    Margin = new Thickness(0, 4, 0, 4)
+                });
+                return;
+            }
+
+            foreach (var app in _activeSessions)
+            {
+                var card = new Border
+                {
+                    Background = (WpfBrush)FindResource("ButtonBgBrush"),
+                    BorderBrush = (WpfBrush)FindResource("BorderBrush"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 8, 10, 8),
+                    Margin = new Thickness(0, 0, 0, 6)
+                };
+
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var icon = new WpfImage
+                {
+                    Width = 22,
+                    Height = 22,
+                    Source = app.AppIconSource,
+                    HorizontalAlignment = WpfHorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+
+                var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
+                var titlePanel = new StackPanel { Orientation = WpfOrientation.Horizontal };
+                titlePanel.Children.Add(new TextBlock { Text = app.FriendlyName, FontWeight = FontWeights.SemiBold, FontSize = 13, Foreground = (WpfBrush)FindResource("TextPrimaryBrush") });
+                titlePanel.Children.Add(new TextBlock { Text = $" (PID: {app.ProcessId})", FontSize = 11, Foreground = (WpfBrush)FindResource("TextSecondaryBrush"), VerticalAlignment = VerticalAlignment.Center });
+
+                var subPanel = new TextBlock
+                {
+                    Text = $"🎙️ {_activeMicName} • {(!string.IsNullOrEmpty(app.ExecutablePath) ? app.ExecutablePath : "Path Unavailable")}",
+                    FontSize = 11,
+                    Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Margin = new Thickness(0, 2, 0, 0)
+                };
+
+                details.Children.Add(titlePanel);
+                details.Children.Add(subPanel);
+
+                var openBtn = new WpfButton
+                {
+                    Content = "📁 Open Folder",
+                    Padding = new Thickness(8, 3, 8, 3),
+                    FontSize = 11,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = "Open Executable Location"
+                };
+                string path = app.ExecutablePath;
+                openBtn.Click += (s, e) =>
+                {
+                    if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                    {
+                        try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
+                    }
+                };
+
+                Grid.SetColumn(icon, 0);
+                Grid.SetColumn(details, 1);
+                Grid.SetColumn(openBtn, 2);
+
+                grid.Children.Add(icon);
+                grid.Children.Add(details);
+                grid.Children.Add(openBtn);
+                card.Child = grid;
+
+                ActiveSessionsContainer.Children.Add(card);
+            }
+        }
         private void LoadDevices()
         {
             DeviceListContainer.Children.Clear();
@@ -213,25 +311,18 @@ namespace MicDog.UI.Dashboard
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
                 var headerPanel = new StackPanel { Orientation = WpfOrientation.Horizontal };
-                headerPanel.Children.Add(new TextBlock
-                {
-                    Text = d.Name,
-                    FontWeight = FontWeights.SemiBold,
-                    FontSize = 14,
-                    Foreground = (WpfBrush)FindResource("TextPrimaryBrush")
-                });
+                headerPanel.Children.Add(new TextBlock { Text = d.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, Foreground = (WpfBrush)FindResource("TextPrimaryBrush") });
 
                 if (d.IsDefault)
                 {
-                    var badge = new Border
+                    headerPanel.Children.Add(new Border
                     {
                         Background = new SolidColorBrush(WpfColor.FromArgb(40, 56, 189, 248)),
                         CornerRadius = new CornerRadius(4),
                         Padding = new Thickness(6, 2, 6, 2),
                         Margin = new Thickness(10, 0, 0, 0),
                         Child = new TextBlock { Text = "DEFAULT MIC", FontSize = 10, Foreground = (WpfBrush)FindResource("AccentBrush"), FontWeight = FontWeights.Bold }
-                    };
-                    headerPanel.Children.Add(badge);
+                    });
                 }
 
                 var meter = new WpfProgressBar
@@ -470,44 +561,7 @@ namespace MicDog.UI.Dashboard
             try { Process.Start(new ProcessStartInfo { FileName = UserSettingsManager.GetConfigDirPath(), UseShellExecute = true }); } catch { }
         }
 
-        private void OnCreateShortcutDialogClicked(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                string exePath = Environment.ProcessPath ?? string.Empty;
-                var res = WpfMessageBox.Show("Create Toggle Mute shortcut (Yes) or Force Mute shortcut (No)?", "Shortcut Type", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                if (res == MessageBoxResult.Cancel) return;
-
-                string arg = res == MessageBoxResult.Yes ? "--toggle-mute" : "--mute";
-                string defName = res == MessageBoxResult.Yes ? "MicDog - Toggle Mute" : "MicDog - Force Mute";
-
-                var dlg = new WpfSaveFileDialog
-                {
-                    Title = "Save MicDog Shortcut",
-                    Filter = "Windows Shortcut (*.lnk)|*.lnk",
-                    FileName = $"{defName}.lnk",
-                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
-                };
-
-                if (dlg.ShowDialog() == true)
-                {
-                    Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
-                    if (shellType == null) return;
-                    dynamic? shell = Activator.CreateInstance(shellType);
-                    dynamic shortcut = shell!.CreateShortcut(dlg.FileName);
-                    shortcut.TargetPath = exePath;
-                    shortcut.Arguments = arg;
-                    shortcut.WorkingDirectory = Path.GetDirectoryName(exePath);
-                    shortcut.IconLocation = $"{exePath},0";
-                    shortcut.Save();
-                    WpfMessageBox.Show($"Shortcut created successfully:\n{dlg.FileName}", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-            }
-            catch (Exception ex)
-            {
-                WpfMessageBox.Show($"Failed to create shortcut: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
+        private void OnCreateShortcutDialogClicked(object sender, RoutedEventArgs e) => ShortcutHelper.CreateShortcutDialog();
 
         private void OnRequestNavigate(object sender, RequestNavigateEventArgs e)
         {

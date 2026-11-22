@@ -69,14 +69,16 @@
         </Style>
     </Window.Resources>
 
-    <!-- Sleek Floating Capsule Island (100% Transparent outer window, no rectangular artifact) -->
+    <!-- Sleek Floating Capsule Island (Click to open Dashboard) -->
     <Border x:Name="HudCard"
             CornerRadius="19"
             Padding="12,7"
             Margin="8"
             MinWidth="260"
             MaxWidth="390"
-            Cursor="Arrow">
+            Cursor="Hand"
+            ToolTip="Click to view active audio sessions &amp; dashboard"
+            MouseLeftButtonUp="OnCardClicked">
 
         <!-- Specular Highlight Rim -->
         <Border.BorderBrush>

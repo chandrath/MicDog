@@ -49,6 +49,7 @@ namespace MicDog.UI.Overlay
         private AboutWindow? _aboutWindow;
 
         public event Action? MuteToggleRequested;
+        public event Action? OpenDashboardRequested;
 
         public MicHudWindow()
         {
@@ -268,6 +269,14 @@ namespace MicDog.UI.Overlay
                     TxtStatus.Text = _currentMicDevice;
                 }
             }
+        }
+
+        private void OnCardClicked(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is FrameworkElement fe && (fe == BtnDismiss || fe.Parent == BtnDismiss || fe == BtnMuteAction || fe.Parent == BtnMuteAction))
+                return;
+
+            OpenDashboardRequested?.Invoke();
         }
 
         private void OnMuteButtonClicked(object sender, RoutedEventArgs e)

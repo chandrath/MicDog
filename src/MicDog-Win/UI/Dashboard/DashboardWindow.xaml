@@ -167,6 +167,21 @@
             <!-- VIEW 1: MICROPHONES HUB -->
             <ScrollViewer x:Name="ViewDevices" VerticalScrollBarVisibility="Auto" CanContentScroll="False" Visibility="Visible">
                 <StackPanel Margin="0,0,6,0">
+                    <!-- Live Active Applications Card -->
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14,12" Margin="0,0,0,14">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <TextBlock Text="Live Active Capture Sessions" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource AccentBrush}"/>
+                                <Border x:Name="BadgeActiveSessionCount" Background="#2638BDF8" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtActiveSessionCount" Text="0 Active" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel x:Name="ActiveSessionsContainer">
+                                <!-- Populated dynamically with active app cards -->
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="Connected Audio Capture Endpoints &amp; Real-Time Peak Meters" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
                     <StackPanel x:Name="DeviceListContainer">
                         <!-- Populated dynamically with live device cards -->

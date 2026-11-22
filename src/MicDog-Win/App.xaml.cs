@@ -107,6 +107,7 @@ namespace MicDog
 
             // Wire HUD Actions
             _hudWindow.MuteToggleRequested += OnToggleMute;
+            _hudWindow.OpenDashboardRequested += ShowDashboard;
 
             // Wire Audio Monitor
             _captureMonitor.StateChanged += OnCaptureStateChanged;
@@ -184,6 +185,7 @@ namespace MicDog
                 }
 
                 _lastActivePids = currentPids;
+                _dashboardWindow?.UpdateActiveSessions(e.ActiveApplications, e.MicrophoneDeviceName);
 
                 if (e.IsInUse)
                 {
@@ -267,6 +269,10 @@ namespace MicDog
         private void ShowDashboard()
         {
             if (_dashboardWindow == null) return;
+            if (_captureMonitor != null)
+            {
+                _dashboardWindow.UpdateActiveSessions(_captureMonitor.CurrentActiveApplications, _captureMonitor.CurrentMicrophoneDevice);
+            }
             _dashboardWindow.Show();
             _dashboardWindow.Activate();
         }
