@@ -7,31 +7,51 @@ namespace MicDog.UI.Tray
 {
     public static class IconGenerator
     {
-        public static Icon CreateReadyIcon() => GenerateMicIcon(Color.FromArgb(235, 235, 240), Color.FromArgb(52, 199, 89), false);
-        public static Icon CreateIdleIcon() => GenerateMicIcon(Color.FromArgb(235, 235, 240), Color.Transparent, false);
-        public static Icon CreateNoMicIcon() => GenerateMicIcon(Color.FromArgb(140, 140, 145), Color.FromArgb(255, 179, 64), true);
-        public static Icon CreateMutedIcon() => GenerateMicIcon(Color.FromArgb(130, 130, 138), Color.FromArgb(255, 69, 58), true);
+        private static string IconsDir => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Icons");
+
+        public static Icon CreateReadyIcon() => LoadIconOrFallback("tray_ready.ico", "app.ico") ?? GenerateMicIcon(Color.FromArgb(235, 235, 240), Color.FromArgb(52, 199, 89), false);
+        public static Icon CreateIdleIcon() => CreateReadyIcon();
+        public static Icon CreateNoMicIcon() => LoadIconOrFallback("tray_unavailable.ico") ?? GenerateMicIcon(Color.FromArgb(140, 140, 145), Color.FromArgb(255, 179, 64), true);
+        public static Icon CreateMutedIcon() => LoadIconOrFallback("tray_muted.ico") ?? GenerateMicIcon(Color.FromArgb(130, 130, 138), Color.FromArgb(255, 69, 58), true);
+
+        private static Icon? LoadIconOrFallback(params string[] fileNames)
+        {
+            foreach (var name in fileNames)
+            {
+                try
+                {
+                    string path = Path.Combine(IconsDir, name);
+                    if (File.Exists(path))
+                    {
+                        using var ico = new Icon(path, new Size(32, 32));
+                        return (Icon)ico.Clone();
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
 
         public static Icon CreateRecordingIcon(bool pulsePhase)
         {
             return RenderBitmapToIcon(g =>
             {
-                // Prominent Big Red Recording Dot (Industry Standard)
+                // Prominent Big Red Recording Dot (Full tray footprint matching neighbor icons)
                 if (pulsePhase)
                 {
-                    using var glowBrush = new SolidBrush(Color.FromArgb(110, 255, 59, 48));
-                    g.FillEllipse(glowBrush, 2, 2, 28, 28);
+                    using var glowBrush = new SolidBrush(Color.FromArgb(90, 255, 45, 45));
+                    g.FillEllipse(glowBrush, 0, 0, 32, 32);
 
-                    using var coreBrush = new SolidBrush(Color.FromArgb(255, 69, 58));
-                    g.FillEllipse(coreBrush, 5, 5, 22, 22);
+                    using var coreBrush = new SolidBrush(Color.FromArgb(255, 255, 45, 45));
+                    g.FillEllipse(coreBrush, 2, 2, 28, 28);
 
-                    using var hlBrush = new SolidBrush(Color.FromArgb(255, 140, 130));
-                    g.FillEllipse(hlBrush, 9, 9, 7, 7);
+                    using var hlBrush = new SolidBrush(Color.FromArgb(190, 255, 255, 255));
+                    g.FillEllipse(hlBrush, 9, 6, 11, 5);
                 }
                 else
                 {
-                    using var dimBrush = new SolidBrush(Color.FromArgb(180, 24, 24));
-                    g.FillEllipse(dimBrush, 5, 5, 22, 22);
+                    using var dimBrush = new SolidBrush(Color.FromArgb(255, 115, 16, 16));
+                    g.FillEllipse(dimBrush, 2, 2, 28, 28);
                 }
             });
         }
@@ -90,10 +110,114 @@ namespace MicDog.UI.Tray
                 if (!Directory.Exists(assetsDir))
                     Directory.CreateDirectory(assetsDir);
 
-                SaveIcon(Path.Combine(assetsDir, "app.ico"), CreateReadyIcon());
-                SaveIcon(Path.Combine(assetsDir, "tray_idle.ico"), CreateReadyIcon());
-                SaveIcon(Path.Combine(assetsDir, "tray_recording.ico"), CreateRecordingIcon(true));
-                SaveIcon(Path.Combine(assetsDir, "tray_muted.ico"), CreateMutedIcon());
+                SaveIfMissing(Path.Combine(assetsDir, "app.ico"), () => SaveIcon(Path.Combine(assetsDir, "app.ico"), CreateReadyIcon()));
+                SaveIfMissing(Path.Combine(assetsDir, "tray_ready.ico"), () => SaveIcon(Path.Combine(assetsDir, "tray_ready.ico"), CreateReadyIcon()));
+                SaveIfMissing(Path.Combine(assetsDir, "tray_recording.ico"), () => SaveIcon(Path.Combine(assetsDir, "tray_recording.ico"), CreateRecordingIcon(true)));
+                SaveIfMissing(Path.Combine(assetsDir, "tray_muted.ico"), () => SaveIcon(Path.Combine(assetsDir, "tray_muted.ico"), CreateMutedIcon()));
+                SaveIfMissing(Path.Combine(assetsDir, "tray_unavailable.ico"), () => SaveIcon(Path.Combine(assetsDir, "tray_unavailable.ico"), CreateNoMicIcon()));
+
+                string statusDir = Path.Combine(assetsDir, "Status");
+                if (!Directory.Exists(statusDir))
+                    Directory.CreateDirectory(statusDir);
+
+                SaveIfMissing(Path.Combine(statusDir, "status_ready.png"), () => SaveStatusPng(Path.Combine(statusDir, "status_ready.png"), 144, Color.FromArgb(240, 240, 245), Color.FromArgb(52, 199, 89), false, false, false));
+                SaveIfMissing(Path.Combine(statusDir, "status_recording.png"), () => SaveStatusPng(Path.Combine(statusDir, "status_recording.png"), 144, Color.FromArgb(240, 240, 245), Color.FromArgb(255, 69, 58), false, true, true));
+                SaveIfMissing(Path.Combine(statusDir, "status_recording_dim.png"), () => SaveStatusPng(Path.Combine(statusDir, "status_recording_dim.png"), 144, Color.FromArgb(240, 240, 245), Color.FromArgb(180, 24, 24), false, true, false));
+                SaveIfMissing(Path.Combine(statusDir, "status_muted.png"), () => SaveStatusPng(Path.Combine(statusDir, "status_muted.png"), 144, Color.FromArgb(160, 160, 168), Color.FromArgb(255, 69, 58), true, false, false));
+                SaveIfMissing(Path.Combine(statusDir, "status_nomic.png"), () => SaveStatusPng(Path.Combine(statusDir, "status_nomic.png"), 144, Color.FromArgb(140, 140, 145), Color.FromArgb(255, 179, 64), true, false, false));
+
+                // Stream Deck manifest action and plugin icons
+                SaveIfMissing(Path.Combine(assetsDir, "pluginIcon.png"), () => SaveStatusPng(Path.Combine(assetsDir, "pluginIcon.png"), 56, Color.FromArgb(240, 240, 245), Color.FromArgb(52, 199, 89), false, false, false));
+                SaveIfMissing(Path.Combine(assetsDir, "actionIcon.png"), () => SaveStatusPng(Path.Combine(assetsDir, "actionIcon.png"), 40, Color.FromArgb(240, 240, 245), Color.FromArgb(52, 199, 89), false, false, false));
+            }
+            catch { }
+        }
+
+        private static void SaveIfMissing(string path, Action saveAction)
+        {
+            if (!File.Exists(path)) saveAction();
+        }
+
+        public static Bitmap GenerateStatusBitmap(int size, Color micColor, Color badgeColor, bool isSlashed, bool isRecording, bool pulsePhase)
+        {
+            var bmp = new Bitmap(size, size);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.Clear(Color.Transparent);
+
+                float scale = size / 32f;
+
+                if (isRecording)
+                {
+                    // Super big recording tally light (studio style) - No mic obstruction
+                    float cx = 16f * scale;
+                    float cy = 13.5f * scale; // slightly above vertical center to allow bottom app title
+                    float radius = 10f * scale; // large bold circle (diameter 20 on 32 grid)
+
+                    if (pulsePhase)
+                    {
+                        // Outer soft glow
+                        using var outerGlow = new SolidBrush(Color.FromArgb(70, 255, 30, 30));
+                        g.FillEllipse(outerGlow, cx - radius - 3.5f * scale, cy - radius - 3.5f * scale, (radius + 3.5f * scale) * 2, (radius + 3.5f * scale) * 2);
+
+                        using var midGlow = new SolidBrush(Color.FromArgb(140, 255, 45, 45));
+                        g.FillEllipse(midGlow, cx - radius - 1.5f * scale, cy - radius - 1.5f * scale, (radius + 1.5f * scale) * 2, (radius + 1.5f * scale) * 2);
+
+                        // Bright vibrant red core
+                        using var coreBrush = new SolidBrush(Color.FromArgb(255, 255, 45, 45));
+                        g.FillEllipse(coreBrush, cx - radius, cy - radius, radius * 2, radius * 2);
+
+                        // Studio tally highlight (soft specular reflection)
+                        using var highlightBrush = new SolidBrush(Color.FromArgb(190, 255, 255, 255));
+                        g.FillEllipse(highlightBrush, cx - 4f * scale, cy - 7f * scale, 8f * scale, 3.5f * scale);
+                    }
+                    else
+                    {
+                        // Dim dark red state
+                        using var dimBrush = new SolidBrush(Color.FromArgb(255, 95, 12, 12));
+                        g.FillEllipse(dimBrush, cx - radius, cy - radius, radius * 2, radius * 2);
+
+                        using var dimInner = new SolidBrush(Color.FromArgb(255, 55, 6, 6));
+                        g.FillEllipse(dimInner, cx - radius * 0.7f, cy - radius * 0.7f, radius * 1.4f, radius * 1.4f);
+                    }
+                }
+                else
+                {
+                    using var micBrush = new SolidBrush(micColor);
+                    using var standPen = new Pen(micColor, 3f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+
+                    // Microphone Capsule
+                    FillRoundedRectangle(g, micBrush, (int)(9 * scale), (int)(3 * scale), (int)(14 * scale), (int)(18 * scale), (int)(7 * scale));
+
+                    // Stand U-arc
+                    g.DrawArc(standPen, 5 * scale, 8 * scale, 22 * scale, 16 * scale, 0, 180);
+                    g.DrawLine(standPen, 16 * scale, 24 * scale, 16 * scale, 29 * scale);
+                    g.DrawLine(standPen, 9 * scale, 29 * scale, 23 * scale, 29 * scale);
+
+                    if (isSlashed)
+                    {
+                        using var slashPen = new Pen(badgeColor, 3.5f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                        g.DrawLine(slashPen, 4 * scale, 4 * scale, 28 * scale, 28 * scale);
+                    }
+                    else if (badgeColor != Color.Transparent)
+                    {
+                        using var badgeBrush = new SolidBrush(badgeColor);
+                        g.FillEllipse(badgeBrush, 20 * scale, 20 * scale, 9 * scale, 9 * scale);
+                    }
+                }
+            }
+            return bmp;
+        }
+
+        private static void SaveStatusPng(string path, int size, Color micColor, Color badgeColor, bool isSlashed, bool isRecording, bool pulsePhase)
+        {
+            try
+            {
+                using var bmp = GenerateStatusBitmap(size, micColor, badgeColor, isSlashed, isRecording, pulsePhase);
+                bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
             }
             catch { }
         }

@@ -20,9 +20,10 @@
 
   <ItemGroup>
     <Resource Include="Assets\Icons\app.ico" />
-    <Content Include="Assets\Icons\**">
+    <Resource Include="Assets\Icons\Status\status_ready.png" />
+    <None Include="Assets\Icons\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +34,13 @@
     <None Update="Config\DevConfig.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="StreamDeck.Plugin\**" />
+    <Content Remove="StreamDeck.Plugin\**" />
+    <EmbeddedResource Remove="StreamDeck.Plugin\**" />
+    <None Remove="StreamDeck.Plugin\**" />
   </ItemGroup>
 
 </Project>

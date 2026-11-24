@@ -127,9 +127,9 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Brand Logo Tile with Authentic App Icon -->
-                <Border Width="44" Height="44" CornerRadius="12" Background="{DynamicResource ButtonBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,14,0" Padding="6">
-                    <Image Source="pack://application:,,,/Assets/Icons/app.ico" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- Brand Logo Tile with Authentic High-Res App Icon -->
+                <Border Width="44" Height="44" CornerRadius="12" Background="{DynamicResource ButtonBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,14,0" Padding="4">
+                    <Image Source="pack://application:,,,/Assets/Icons/Status/status_ready.png" RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
 
                 <!-- Titles (GPL-3.0 badge cleanly removed, belongs strictly in About) -->
@@ -278,6 +278,7 @@
                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Inactivity Privacy Guard" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkIgnoreSoundSettings" Content="Ignore Windows Sound Settings (mmsys.cpl) level meter"/>
                             <CheckBox x:Name="ChkAutoMuteOnIdle" Content="Auto-mute microphone when system is idle (no mouse/keyboard)"/>
                             <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>

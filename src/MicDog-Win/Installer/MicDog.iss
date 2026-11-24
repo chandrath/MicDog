@@ -25,8 +25,16 @@
   #define BuildOutputDir "..\publish"
 #endif
 
+#ifndef StreamDeckPluginDir
+  #define StreamDeckPluginDir "..\StreamDeck.Plugin\com.appsphinx.micdog.sdPlugin"
+#endif
+
+#ifndef OutputBaseFilename
+  #define OutputBaseFilename "MicDog-v" + AppVersion + "-Setup"
+#endif
+
 [Setup]
-AppId={{{#AppId}}
+AppId={{{#AppId}}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#DisplayName} v{#AppVersion}
@@ -35,7 +43,10 @@ AppPublisherURL=https://github.com/Appsphinx/MicDog
 DefaultDirName={autopf}\{#Vendor}\{#DisplayName}
 DefaultGroupName={#Vendor}\{#DisplayName}
 DisableProgramGroupPage=yes
-OutputBaseFilename=MicDog-v{#AppVersion}-Setup
+OutputBaseFilename={#OutputBaseFilename}
+SetupIconFile=..\Assets\Icons\app.ico
+UninstallDisplayIcon={app}\{#AppName}.exe
+UninstallDisplayName={#DisplayName}
 Compression=lzma2/ultra64
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64
@@ -53,17 +64,30 @@ RestartApplications=no
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[Types]
+Name: "compact"; Description: "Compact installation (Application only)"
+Name: "full"; Description: "Full installation (Includes Stream Deck integration)"
+Name: "custom"; Description: "Custom installation"; Flags: iscustom
+
+[Components]
+Name: "main"; Description: "{#DisplayName} Application (Required)"; Types: full compact custom; Flags: fixed
+Name: "streamdeck"; Description: "Elgato Stream Deck Integration (Optional)"; Types: full; Flags: disablenouninstallwarning
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "startup"; Description: "Start {#DisplayName} automatically when Windows starts"; GroupDescription: "Windows Integration:"
 
 [Files]
-Source: "{#BuildOutputDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#BuildOutputDir}\*"; DestDir: "{app}"; Components: main; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StreamDeckPluginDir}\*"; DestDir: "{userappdata}\Elgato\StreamDeck\Plugins\com.appsphinx.micdog.sdPlugin"; Components: streamdeck; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{userappdata}\Elgato\StreamDeck\Plugins\com.appsphinx.micdog.sdPlugin"
 
 [Icons]
-Name: "{group}\{#DisplayName}"; Filename: "{app}\{#AppName}.exe"
+Name: "{group}\{#DisplayName}"; Filename: "{app}\{#AppName}.exe"; IconFilename: "{app}\{#AppName}.exe"
 Name: "{group}\{cm:UninstallProgram,{#DisplayName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#DisplayName}"; Filename: "{app}\{#AppName}.exe"; Tasks: desktopicon
+Name: "{autodesktop}\{#DisplayName}"; Filename: "{app}\{#AppName}.exe"; IconFilename: "{app}\{#AppName}.exe"; Tasks: desktopicon
 
 [Registry]
 ; Start with Windows task
@@ -85,19 +109,56 @@ Filename: "{app}\{#AppName}.exe"; Description: "{cm:LaunchProgram,{#DisplayName}
 function GetInstalledVersion(): String;
 var
   ver: String;
+  subKey: String;
 begin
   ver := '';
-  RegQueryStringValue(HKCU, 'Software\{#Vendor}\{#AppName}', 'DisplayVersion', ver);
-  Result := ver;
+  subKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + '{#AppId}' + '}_is1';
+  if RegQueryStringValue(HKCU, subKey, 'DisplayVersion', ver) and (ver <> '') then
+  begin
+    Result := ver;
+    Exit;
+  end;
+  if RegQueryStringValue(HKLM, subKey, 'DisplayVersion', ver) and (ver <> '') then
+  begin
+    Result := ver;
+    Exit;
+  end;
+  if RegQueryStringValue(HKLM64, subKey, 'DisplayVersion', ver) and (ver <> '') then
+  begin
+    Result := ver;
+    Exit;
+  end;
+  if RegQueryStringValue(HKCU, 'Software\{#Vendor}\{#AppName}', 'DisplayVersion', ver) and (ver <> '') then
+  begin
+    Result := ver;
+    Exit;
+  end;
+  Result := '';
 end;
 
 function GetExistingInstallDir(): String;
 var
   dir: String;
+  subKey: String;
 begin
   dir := '';
-  RegQueryStringValue(HKCU, 'Software\{#Vendor}\{#AppName}', 'InstallPath', dir);
-  Result := dir;
+  subKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + '{#AppId}' + '}_is1';
+  if RegQueryStringValue(HKCU, subKey, 'InstallLocation', dir) and (dir <> '') then
+  begin
+    Result := dir;
+    Exit;
+  end;
+  if RegQueryStringValue(HKLM, subKey, 'InstallLocation', dir) and (dir <> '') then
+  begin
+    Result := dir;
+    Exit;
+  end;
+  if RegQueryStringValue(HKCU, 'Software\{#Vendor}\{#AppName}', 'InstallPath', dir) and (dir <> '') then
+  begin
+    Result := dir;
+    Exit;
+  end;
+  Result := '';
 end;
 
 function CompareVersion(V1, V2: String): Integer;
@@ -106,34 +167,105 @@ begin
   Result := CompareText(V1, V2);
 end;
 
+// --- Process & Stream Deck Detection ---
+function IsProcessRunning(const ExeName: String): Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec('cmd.exe', '/c tasklist /NH /FI "IMAGENAME eq ' + ExeName + '" | findstr /I "' + ExeName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+function IsStreamDeckInstalled(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{commonpf64}\Elgato\StreamDeck\StreamDeck.exe')) or
+            FileExists(ExpandConstant('{commonpf}\Elgato\StreamDeck\StreamDeck.exe')) or
+            FileExists(ExpandConstant('{autopf}\Elgato\StreamDeck\StreamDeck.exe')) or
+            FileExists(ExpandConstant('{commonpf32}\Elgato\StreamDeck\StreamDeck.exe')) or
+            FileExists(ExpandConstant('{localappdata}\Programs\Elgato\StreamDeck\StreamDeck.exe')) or
+            RegKeyExists(HKCU, 'Software\Elgato Systems GmbH\StreamDeck') or
+            RegKeyExists(HKLM, 'Software\Elgato Systems GmbH\StreamDeck') or
+            RegKeyExists(HKLM64, 'Software\Elgato Systems GmbH\StreamDeck') or
+            IsProcessRunning('StreamDeck.exe');
+end;
+
+procedure TaskKillStreamDeckPlugin();
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM MicDog.StreamDeck.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+procedure CloseStreamDeckApp();
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM StreamDeck.exe /IM MicDog.StreamDeck.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
+end;
+
 function InitializeSetup(): Boolean;
 var
   installedVer: String;
+  cmp: Integer;
 begin
   Result := True;
-  installedVer := GetInstalledVersion();
+  TaskKillStreamDeckPlugin();
 
+  installedVer := GetInstalledVersion();
   if installedVer <> '' then
   begin
-    // Check downgrade
-    if CompareVersion(installedVer, '{#AppVersion}') > 0 then
+    cmp := CompareVersion(installedVer, '{#AppVersion}');
+    if cmp = 0 then
     begin
-      if MsgBox('A newer version of {#DisplayName} (' + installedVer + ') is already installed.' + #13#10 +
+      if MsgBox('{#DisplayName} version ' + installedVer + ' is already installed on this computer.' + #13#10 + #13#10 +
+                'Would you like to reinstall or repair this installation?',
+                mbConfirmation, MB_YESNO) = IDNO then
+      begin
+        Result := False;
+        Exit;
+      end;
+    end
+    else if cmp > 0 then
+    begin
+      if MsgBox('A newer version of {#DisplayName} (' + installedVer + ') is already installed.' + #13#10 + #13#10 +
                 'Do you want to proceed with downgrading to version {#AppVersion}?',
                 mbConfirmation, MB_YESNO) = IDNO then
       begin
         Result := False;
         Exit;
       end;
+    end
+    else
+    begin
+      MsgBox('An existing version of {#DisplayName} (' + installedVer + ') was detected.' + #13#10 + #13#10 +
+             'Setup will upgrade it to version {#AppVersion}.',
+             mbInformation, MB_OK);
     end;
   end;
 end;
+
+var
+  StreamDeckAutoConfigured: Boolean;
 
 procedure CurPageChanged(CurPageID: Integer);
 var
   existingDir: String;
 begin
-  // Upgrade: Silently reuse existing installation path
+  if (CurPageID = wpSelectComponents) and (not StreamDeckAutoConfigured) then
+  begin
+    StreamDeckAutoConfigured := True;
+    if IsStreamDeckInstalled() then
+    begin
+      WizardForm.TypesCombo.ItemIndex := 1;
+      WizardSelectComponents('main,streamdeck');
+    end
+    else
+    begin
+      WizardForm.TypesCombo.ItemIndex := 0;
+      WizardSelectComponents('main');
+    end;
+  end;
+
   if CurPageID = wpSelectDir then
   begin
     existingDir := GetExistingInstallDir();
@@ -144,21 +276,108 @@ begin
   end;
 end;
 
-// --- Uninstall Cleanup & User Config Prompt ---
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+procedure InitializeWizard();
+begin
+  if IsStreamDeckInstalled() then
+  begin
+    WizardSelectComponents('main,streamdeck');
+    WizardForm.TypesCombo.ItemIndex := 1;
+  end
+  else
+  begin
+    WizardSelectComponents('main');
+    WizardForm.TypesCombo.ItemIndex := 0;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  TaskKillStreamDeckPlugin();
+
+  if WizardIsComponentSelected('streamdeck') and IsProcessRunning('StreamDeck.exe') then
+  begin
+    if MsgBox('Elgato Stream Deck is currently running. It must be closed to install / update the plugin files. Would you like Setup to close Stream Deck automatically?', mbConfirmation, MB_YESNO) = IDYES then
+    begin
+      CloseStreamDeckApp();
+    end
+    else
+    begin
+      Result := 'Installation cannot continue while Elgato Stream Deck is running. Please close Stream Deck and run Setup again.';
+    end;
+  end;
+end;
+
 var
+  RemoveUserData: Boolean;
+
+function InitializeUninstall(): Boolean;
+var
+  PluginDir: String;
+  ResultCode: Integer;
   appDataFolder: String;
 begin
-  if CurUninstallStep = usPostUninstall then
+  Result := True;
+  PluginDir := ExpandConstant('{userappdata}\Elgato\StreamDeck\Plugins\com.appsphinx.micdog.sdPlugin');
+
+  // Kill plugin subprocess silently first
+  Exec('taskkill.exe', '/F /IM MicDog.StreamDeck.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
+  // Prompt if Stream Deck itself is running and plugin dir exists
+  if DirExists(PluginDir) and IsProcessRunning('StreamDeck.exe') then
   begin
-    appDataFolder := ExpandConstant('{userappdata}\{#Vendor}\{#AppName}');
-    if DirExists(appDataFolder) then
+    if MsgBox('Elgato Stream Deck is currently running. It must be closed to cleanly remove the Stream Deck plugin files. Would you like the uninstaller to close Stream Deck automatically?', mbConfirmation, MB_YESNO) = IDYES then
+      Exec('taskkill.exe', '/F /IM StreamDeck.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+    else
     begin
-      if MsgBox('Do you also want to delete your configuration, settings, and user data?',
-                mbConfirmation, MB_YESNO) = IDYES then
-      begin
+      MsgBox('Uninstallation cannot cleanly proceed while Elgato Stream Deck is running. Please close Stream Deck and try again.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+  end;
+
+  // Prompt if MicDog is running
+  if IsProcessRunning('{#AppName}.exe') then
+  begin
+    if MsgBox('{#DisplayName} is currently running. It must be closed to complete uninstallation. Close it automatically?', mbConfirmation, MB_YESNO) = IDYES then
+      Exec('taskkill.exe', '/F /IM {#AppName}.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+    else
+    begin
+      MsgBox('Uninstallation cannot proceed while {#DisplayName} is running. Please close it and try again.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+  end;
+
+  // Ask upfront if user wants to delete settings/configuration
+  RemoveUserData := (MsgBox('Do you also want to delete all configuration, settings, and privacy logs for {#DisplayName}?', mbConfirmation, MB_YESNO) = IDYES);
+
+  Sleep(500);
+  Result := True;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  PluginDir: String;
+  ResultCode: Integer;
+  appDataFolder: String;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Exec('taskkill.exe', '/F /IM {#AppName}.exe /IM MicDog.StreamDeck.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(500);
+  end
+  else if CurUninstallStep = usPostUninstall then
+  begin
+    PluginDir := ExpandConstant('{userappdata}\Elgato\StreamDeck\Plugins\com.appsphinx.micdog.sdPlugin');
+    if DirExists(PluginDir) then
+      DelTree(PluginDir, True, True, True);
+
+    if RemoveUserData then
+    begin
+      appDataFolder := ExpandConstant('{userappdata}\{#Vendor}\{#AppName}');
+      if DirExists(appDataFolder) then
         DelTree(appDataFolder, True, True, True);
-      end;
     end;
   end;
 end;

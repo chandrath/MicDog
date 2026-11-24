@@ -18,6 +18,7 @@ namespace MicDog.Core.Storage
         public bool AutoMuteOnIdle { get; set; } = false;
         public int AutoMuteIdleTimeoutMinutes { get; set; } = 10;
         public string TrayBlinkMode { get; set; } = "PulseGlow";
+        public bool IgnoreSoundSettings { get; set; } = true;
     }
 
     public static class UserSettingsManager

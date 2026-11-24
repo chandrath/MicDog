@@ -12,9 +12,10 @@
   "Description": "Real-time microphone usage monitor, privacy guard, and global mute manager for Windows.",
   "Icons": {
     "AppIcon": "Assets/Icons/app.ico",
-    "TrayIdle": "Assets/Icons/tray_idle.ico",
+    "TrayReady": "Assets/Icons/tray_ready.ico",
     "TrayRecording": "Assets/Icons/tray_recording.ico",
-    "TrayMuted": "Assets/Icons/tray_muted.ico"
+    "TrayMuted": "Assets/Icons/tray_muted.ico",
+    "TrayUnavailable": "Assets/Icons/tray_unavailable.ico"
   },
   "DefaultSettings": {
     "Theme": "Dark",
@@ -26,7 +27,8 @@
     "RunAtStartup": false,
     "AutoMuteOnIdle": false,
     "AutoMuteIdleTimeoutMinutes": 10,
-    "TrayBlinkMode": "PulseGlow"
+    "TrayBlinkMode": "PulseGlow",
+    "IgnoreSoundSettings": true
   },
   "PrivacyLog": {
     "MaxRecords": 1000,

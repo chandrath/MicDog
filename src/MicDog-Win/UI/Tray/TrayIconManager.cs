@@ -11,6 +11,11 @@ namespace MicDog.UI.Tray
         private readonly NotifyIcon _notifyIcon;
         private readonly ContextMenuStrip _contextMenu;
         private readonly System.Windows.Forms.Timer _blinkTimer;
+        private readonly Icon _readyIcon;
+        private readonly Icon _mutedIcon;
+        private readonly Icon _noMicIcon;
+        private readonly Icon _recOnIcon;
+        private readonly Icon _recOffIcon;
         private bool _blinkPhase;
         private bool _isRecording;
         private bool _isMuted;
@@ -24,11 +29,17 @@ namespace MicDog.UI.Tray
 
         public TrayIconManager()
         {
+            _readyIcon = IconGenerator.CreateReadyIcon();
+            _mutedIcon = IconGenerator.CreateMutedIcon();
+            _noMicIcon = IconGenerator.CreateNoMicIcon();
+            _recOnIcon = IconGenerator.CreateRecordingIcon(true);
+            _recOffIcon = IconGenerator.CreateRecordingIcon(false);
+
             _notifyIcon = new NotifyIcon
             {
                 Text = AppConfig.DisplayName,
                 Visible = true,
-                Icon = IconGenerator.CreateReadyIcon()
+                Icon = _readyIcon
             };
 
             _contextMenu = BuildContextMenu();
@@ -125,6 +136,9 @@ namespace MicDog.UI.Tray
             }
         }
 
+        private static string FormatTrayTooltip(string text) =>
+            text.Length <= 63 ? text : text.Substring(0, 60) + "...";
+
         public void UpdateState(bool isRecording, bool isMuted, int micCount, string activeApp = "")
         {
             _isRecording = isRecording;
@@ -132,30 +146,30 @@ namespace MicDog.UI.Tray
             _micCount = micCount;
             _activeAppName = activeApp;
 
-            if (_isMuted)
+            if (micCount == 0)
             {
                 _blinkTimer.Stop();
-                _notifyIcon.Icon = IconGenerator.CreateMutedIcon();
-                _notifyIcon.Text = $"{AppConfig.DisplayName} - Muted (Click to Unmute)";
+                _notifyIcon.Icon = _noMicIcon;
+                _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - No Mic Found (Disabled/Unplugged)");
+            }
+            else if (_isMuted)
+            {
+                _blinkTimer.Stop();
+                _notifyIcon.Icon = _mutedIcon;
+                _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - Microphone Muted (Click to Unmute)");
             }
             else if (_isRecording)
             {
                 if (!_blinkTimer.Enabled) _blinkTimer.Start();
-                _notifyIcon.Icon = IconGenerator.CreateRecordingIcon(_blinkPhase);
-                string appText = string.IsNullOrEmpty(activeApp) ? "Active Recording" : activeApp;
-                _notifyIcon.Text = $"{AppConfig.DisplayName} - {appText} (Click to Mute)";
-            }
-            else if (micCount == 0)
-            {
-                _blinkTimer.Stop();
-                _notifyIcon.Icon = IconGenerator.CreateNoMicIcon();
-                _notifyIcon.Text = $"{AppConfig.DisplayName} - No Microphone Detected";
+                _notifyIcon.Icon = _blinkPhase ? _recOnIcon : _recOffIcon;
+                string appText = string.IsNullOrEmpty(activeApp) ? "Recording" : activeApp;
+                _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - REC: {appText} (Click to Mute)");
             }
             else
             {
                 _blinkTimer.Stop();
-                _notifyIcon.Icon = IconGenerator.CreateReadyIcon();
-                _notifyIcon.Text = $"{AppConfig.DisplayName} - Ready (Click to Mute)";
+                _notifyIcon.Icon = _readyIcon;
+                _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - Microphone Ready (Click to Mute)");
             }
 
             UpdateContextMenuText();
@@ -163,10 +177,10 @@ namespace MicDog.UI.Tray
 
         private void OnBlinkTimerTick(object? sender, EventArgs e)
         {
-            if (_isRecording && !_isMuted)
+            if (_isRecording && !_isMuted && _micCount > 0)
             {
                 _blinkPhase = !_blinkPhase;
-                _notifyIcon.Icon = IconGenerator.CreateRecordingIcon(_blinkPhase);
+                _notifyIcon.Icon = _blinkPhase ? _recOnIcon : _recOffIcon;
             }
         }
 
@@ -212,6 +226,11 @@ namespace MicDog.UI.Tray
             _blinkTimer.Dispose();
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
+            _readyIcon.Dispose();
+            _mutedIcon.Dispose();
+            _noMicIcon.Dispose();
+            _recOnIcon.Dispose();
+            _recOffIcon.Dispose();
             _contextMenu.Dispose();
         }
     }

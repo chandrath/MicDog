@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MicDog.StreamDeck</AssemblyName>
+    <RootNamespace>MicDog.StreamDeck</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Core\IPC\MicDogStateSnapshot.cs" Link="Models\MicDogStateSnapshot.cs" />
+    <Compile Include="..\Core\Audio\GlobalAudioMuter.cs" Link="Audio\GlobalAudioMuter.cs" />
+    <None Include="..\Assets\Icons\Status\*.png" CopyToOutputDirectory="PreserveNewest" Link="images\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

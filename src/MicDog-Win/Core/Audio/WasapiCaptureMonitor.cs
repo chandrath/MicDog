@@ -69,6 +69,7 @@ namespace MicDog.Core.Audio
                 string activeMicName = "Default Microphone";
 
                 var devices = _deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
+                int activeDeviceCount = devices.Count;
                 foreach (var device in devices)
                 {
                     try
@@ -86,11 +87,17 @@ namespace MicDog.Core.Audio
                                 int pid = (int)session.GetProcessID;
                                 if (pid > 0)
                                 {
+                                    var procDetails = ProcessResolver.GetDetails(pid);
+                                    if (Core.Storage.UserSettingsManager.Current.IgnoreSoundSettings && procDetails.IsSystemSoundSettings)
+                                    {
+                                        continue;
+                                    }
+
                                     inUse = true;
                                     activeMicName = device.FriendlyName;
                                     if (!activeAppsMap.ContainsKey(pid))
                                     {
-                                        activeAppsMap[pid] = ProcessResolver.GetDetails(pid);
+                                        activeAppsMap[pid] = procDetails;
                                     }
 
                                     // Enforce per-app mute persistently across session resets
@@ -119,7 +126,7 @@ namespace MicDog.Core.Audio
                 CurrentActiveApplications = activeAppsMap.Values.ToList();
                 CurrentMicrophoneDevice = activeMicName;
 
-                string sig = $"{inUse}:{activeMicName}:{string.Join(",", CurrentActiveApplications.Select(x => x.ProcessId))}";
+                string sig = $"{inUse}:{activeDeviceCount}:{activeMicName}:{string.Join(",", CurrentActiveApplications.Select(x => x.ProcessId))}";
                 if (_lastState != inUse || _lastSignature != sig)
                 {
                     _lastState = inUse;

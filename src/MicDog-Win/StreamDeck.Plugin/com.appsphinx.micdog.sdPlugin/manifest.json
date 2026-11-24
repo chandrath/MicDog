@@ -1,0 +1,43 @@
+{
+    "Author": "Appsphinx",
+    "Description": "Real-time microphone usage monitor, privacy guard, and global mute toggle for Elgato Stream Deck.",
+    "Name": "MicDog",
+    "Icon": "images/pluginIcon",
+    "Category": "MicDog",
+    "CategoryIcon": "images/pluginIcon",
+    "URL": "https://github.com/Appsphinx/MicDog",
+    "Version": "0.9.0.1",
+    "SDKVersion": 2,
+    "Software": {
+        "MinimumVersion": "4.3"
+    },
+    "OS": [
+        {
+            "Platform": "windows",
+            "MinimumVersion": "10"
+        }
+    ],
+    "CodePathWin": "MicDog.StreamDeck.exe",
+    "Actions": [
+        {
+            "Name": "Microphone Sentinel",
+            "UUID": "com.appsphinx.micdog.action.toggle",
+            "Icon": "images/actionIcon",
+            "Tooltip": "Live microphone status indicator & instant mute toggle",
+            "Controllers": [
+                "Keypad"
+            ],
+            "SupportedInMultiActions": true,
+            "UserTitleEnabled": true,
+            "States": [
+                {
+                    "Image": "images/actionIcon",
+                    "TitleAlignment": "bottom",
+                    "FontSize": 10,
+                    "FontStyle": "Bold",
+                    "TitleColor": "#FFFFFF"
+                }
+            ]
+        }
+    ]
+}

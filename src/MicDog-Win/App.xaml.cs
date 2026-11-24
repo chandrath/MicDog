@@ -131,6 +131,10 @@ namespace MicDog
             // Initialize System Theme Listener
             SystemThemeWatcher.Initialize();
 
+            // Initialize StreamDeck IPC Servers
+            IpcService.StartServer(OnIpcCommandReceived);
+            IpcService.StartStateServer();
+
             // Initial State Sync
             SyncState();
         }
@@ -223,8 +227,18 @@ namespace MicDog
             bool isRecording = _captureMonitor.IsMicrophoneInUse;
             int micCount = _deviceManager.GetConnectedDevices().Count;
             string activeApp = _captureMonitor.CurrentActiveApplications.FirstOrDefault()?.FriendlyName ?? string.Empty;
+            string micDevice = _captureMonitor.CurrentMicrophoneDevice ?? "Microphone";
 
             _trayManager.UpdateState(isRecording, isMuted, micCount, activeApp);
+
+            IpcService.BroadcastState(new MicDogStateSnapshot
+            {
+                IsInUse = isRecording,
+                IsMuted = isMuted,
+                MicCount = micCount,
+                ActiveApp = activeApp,
+                MicrophoneDevice = micDevice
+            });
         }
 
         private void OnIpcCommandReceived(string command)
@@ -233,6 +247,7 @@ namespace MicDog
             {
                 switch (command.ToLowerInvariant())
                 {
+                    case "toggle_mute":
                     case "--toggle-mute":
                     case "-t":
                         OnToggleMute();
@@ -263,6 +278,7 @@ namespace MicDog
 
             _hotkeyManager?.Register(UserSettingsManager.Current.MuteHotkey);
             _trayManager?.UpdateOverlaySubMenuChecks();
+            _captureMonitor?.CheckCurrentState();
             SyncState();
         }
 

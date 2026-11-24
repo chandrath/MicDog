@@ -614,6 +614,7 @@ namespace MicDog.UI.Dashboard
             ChkEnableAudioFeedback.IsChecked = s.EnableAudioFeedback;
             _recordedHotkey = s.MuteHotkey;
             TxtHotkeyDisplay.Text = string.IsNullOrWhiteSpace(_recordedHotkey) ? "None (Click to set)" : _recordedHotkey;
+            ChkIgnoreSoundSettings.IsChecked = s.IgnoreSoundSettings;
             ChkAutoMuteOnIdle.IsChecked = s.AutoMuteOnIdle;
             TxtIdleTimeout.Text = s.AutoMuteIdleTimeoutMinutes.ToString();
 
@@ -639,6 +640,7 @@ namespace MicDog.UI.Dashboard
             s.RunAtStartup = ChkRunAtStartup.IsChecked == true;
             s.EnableAudioFeedback = ChkEnableAudioFeedback.IsChecked == true;
             s.MuteHotkey = _recordedHotkey;
+            s.IgnoreSoundSettings = ChkIgnoreSoundSettings.IsChecked == true;
             s.AutoMuteOnIdle = ChkAutoMuteOnIdle.IsChecked == true;
             if (int.TryParse(TxtIdleTimeout.Text, out int t) && t > 0) s.AutoMuteIdleTimeoutMinutes = t;
             if (CmbTheme.SelectedItem is ComboBoxItem th && th.Tag is string thm) s.Theme = thm;

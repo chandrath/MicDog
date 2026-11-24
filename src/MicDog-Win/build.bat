@@ -7,39 +7,86 @@ echo  MicDog Build Script (Appsphinx)
 echo ========================================================
 cd /d "%~dp0"
 
-echo [1/3] Restoring and Building Project...
+echo [0/4] Synchronizing SSOT Icons from Assets\Icons\Source...
+powershell -NoProfile -ExecutionPolicy Bypass -File "Assets\Update-Icons.ps1"
+if %ERRORLEVEL% NEQ 0 (
+    echo [ERROR] Update-Icons.ps1 failed.
+    exit /b %ERRORLEVEL%
+)
+
+echo [1/4] Restoring and Building Main Application...
 dotnet build MicDog.csproj -c Release
 if %ERRORLEVEL% NEQ 0 (
-    echo [ERROR] dotnet build failed.
-    pause
+    echo [ERROR] dotnet build MicDog.csproj failed.
     exit /b %ERRORLEVEL%
 )
 
-echo [2/3] Publishing Release Binaries (Self-Contained)...
-dotnet publish MicDog.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish\win-x64
+echo [2/4] Restoring and Building Stream Deck Companion...
+dotnet build StreamDeck.Plugin\MicDog.StreamDeck.csproj -c Release
 if %ERRORLEVEL% NEQ 0 (
-    echo [ERROR] dotnet publish failed.
-    pause
+    echo [ERROR] dotnet build StreamDeck.Plugin failed.
     exit /b %ERRORLEVEL%
 )
 
-echo [3/3] Checking for Inno Setup Compiler...
-set "ISCC_PATH=C:\Program Files (x86)\Inno Setup 6\iscc.exe"
-if exist "%ISCC_PATH%" (
-    echo Compiling Installer with Inno Setup...
-    "%ISCC_PATH%" "/DBuildOutputDir=..\publish\win-x64" "Installer\MicDog.iss"
-    if %ERRORLEVEL% NEQ 0 (
-        echo [ERROR] Inno Setup compilation encountered an issue.
-        pause
-        exit /b %ERRORLEVEL%
-    )
-    echo [SUCCESS] Installer successfully generated in Installer\Output\
-) else (
-    echo [INFO] Inno Setup compiler not found at default path. Skipping installer generation.
+echo [3/4] Publishing Release Binaries Dual Editions...
+echo -> Publishing Self-Contained edition...
+dotnet publish MicDog.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish\SelfContained
+if %ERRORLEVEL% NEQ 0 (
+    echo [ERROR] dotnet publish SelfContained failed.
+    exit /b %ERRORLEVEL%
 )
 
+echo -> Publishing Framework-Dependent ReqDotNet10 edition...
+dotnet publish MicDog.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o publish\FrameworkDependent
+if %ERRORLEVEL% NEQ 0 (
+    echo [ERROR] dotnet publish FrameworkDependent failed.
+    exit /b %ERRORLEVEL%
+)
+
+echo -> Publishing Stream Deck Plugin Companion...
+dotnet publish StreamDeck.Plugin\MicDog.StreamDeck.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o StreamDeck.Plugin\com.appsphinx.micdog.sdPlugin
+if %ERRORLEVEL% NEQ 0 (
+    echo [ERROR] dotnet publish StreamDeck plugin failed.
+    exit /b %ERRORLEVEL%
+)
+
+:: Sync SSOT Status icons into publish dirs and Stream Deck plugin
+if not exist "publish\SelfContained\Assets\Icons\Status" mkdir "publish\SelfContained\Assets\Icons\Status"
+copy /y "Assets\Icons\Status\*.png" "publish\SelfContained\Assets\Icons\Status\" >nul 2>&1
+
+if not exist "publish\FrameworkDependent\Assets\Icons\Status" mkdir "publish\FrameworkDependent\Assets\Icons\Status"
+copy /y "Assets\Icons\Status\*.png" "publish\FrameworkDependent\Assets\Icons\Status\" >nul 2>&1
+
+if not exist "StreamDeck.Plugin\com.appsphinx.micdog.sdPlugin\images" mkdir "StreamDeck.Plugin\com.appsphinx.micdog.sdPlugin\images"
+copy /y "Assets\Icons\Status\*.png" "StreamDeck.Plugin\com.appsphinx.micdog.sdPlugin\images\" >nul 2>&1
+copy /y "Assets\Icons\Status\*.png" "StreamDeck.Plugin\com.appsphinx.micdog.sdPlugin\" >nul 2>&1
+
+echo [4/4] Checking for Inno Setup Compiler...
+set "ISCC_PATH=C:\Program Files (x86)\Inno Setup 6\iscc.exe"
+if not exist "%ISCC_PATH%" (
+    echo [INFO] Inno Setup compiler not found at default path. Skipping installer generation.
+    goto :build_done
+)
+
+echo Compiling Installer 1 of 2: Self-Contained...
+"%ISCC_PATH%" "/DBuildOutputDir=..\publish\SelfContained" "/DOutputBaseFilename=MicDog-v0.9.0.1-win-x64-Setup" "Installer\MicDog.iss"
+if %ERRORLEVEL% NEQ 0 (
+    echo [ERROR] Inno Setup compilation for Self-Contained failed.
+    exit /b %ERRORLEVEL%
+)
+
+echo Compiling Installer 2 of 2: Framework-Dependent ReqDotNet10...
+"%ISCC_PATH%" "/DBuildOutputDir=..\publish\FrameworkDependent" "/DOutputBaseFilename=MicDog-v0.9.0.1-win-x64-Setup-ReqDotNet10" "Installer\MicDog.iss"
+if %ERRORLEVEL% NEQ 0 (
+    echo [ERROR] Inno Setup compilation for ReqDotNet10 failed.
+    exit /b %ERRORLEVEL%
+)
+
+echo [SUCCESS] Both installers successfully generated in Installer\Output\
+
+:build_done
 echo ========================================================
 echo  Build Completed Successfully!
-echo  Self-contained binaries: publish\win-x64\
+echo  Installers available in: Installer\Output\
 echo ========================================================
 exit /b 0
