@@ -485,7 +485,7 @@ public static class Program
         else
         {
             imgKey = "status_ready";
-            title = "READY";
+            title = "READY✅";
         }
 
         if (keyState.LastAppliedImageKey != imgKey && _imageBase64.TryGetValue(imgKey, out var b64))
