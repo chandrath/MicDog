@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MicDog.Config;
 using MicDog.Core.Storage;
@@ -63,6 +64,9 @@ namespace MicDog.UI.Tray
             }
         }
 
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
         private void ShowContextMenuAboveTaskbar()
         {
             var workingArea = Screen.PrimaryScreen?.WorkingArea ?? Screen.GetWorkingArea(Cursor.Position);
@@ -72,7 +76,10 @@ namespace MicDog.UI.Tray
             int x = Math.Max(workingArea.Left + 8, Math.Min(cursorPos.X - (prefSize.Width / 2), workingArea.Right - prefSize.Width - 8));
             int y = Math.Max(workingArea.Top + 8, workingArea.Bottom - prefSize.Height - 8);
 
+            // Standard Win32 foreground transfer so clicking outside or pressing Esc dismisses the menu
+            SetForegroundWindow(_contextMenu.Handle);
             _contextMenu.Show(x, y);
+            SetForegroundWindow(_contextMenu.Handle);
         }
 
         private ContextMenuStrip BuildContextMenu()
@@ -88,7 +95,7 @@ namespace MicDog.UI.Tray
             };
 
             var statusItem = new ToolStripMenuItem("Status: Ready (Safe)") { Enabled = false, ForeColor = Color.FromArgb(56, 189, 248) };
-            var muteItem = new ToolStripMenuItem("Mute Microphone", null, (s, e) => ToggleMuteRequested?.Invoke()) { ForeColor = Color.White };
+            var muteItem = new ToolStripMenuItem("Mute All Microphones", null, (s, e) => ToggleMuteRequested?.Invoke()) { ForeColor = Color.White };
 
             var overlaySubMenu = new ToolStripMenuItem("Screen Overlay") { ForeColor = Color.White };
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")) { ForeColor = Color.White });
@@ -214,7 +221,10 @@ namespace MicDog.UI.Tray
 
             if (_contextMenu.Items[2] is ToolStripMenuItem muteItem)
             {
-                muteItem.Text = _isMuted ? "Unmute Microphone" : "Mute Microphone";
+                muteItem.Enabled = _micCount > 0;
+                muteItem.Text = _micCount == 0
+                    ? "No Microphone Available"
+                    : (_isMuted ? "Unmute All Microphones" : "Mute All Microphones");
             }
 
             UpdateOverlaySubMenuChecks();
