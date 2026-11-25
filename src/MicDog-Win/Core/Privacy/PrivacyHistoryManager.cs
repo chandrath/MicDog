@@ -63,7 +63,18 @@ namespace MicDog.Core.Privacy
                         if (loaded != null)
                         {
                             _entries = loaded;
+                            bool cleanedStale = false;
+                            foreach (var entry in _entries)
+                            {
+                                if (entry.EndTime == null)
+                                {
+                                    entry.EndTime = entry.StartTime;
+                                    entry.DurationSeconds = Math.Max(1, entry.DurationSeconds);
+                                    cleanedStale = true;
+                                }
+                            }
                             Prune();
+                            if (cleanedStale) Save();
                             return;
                         }
                     }

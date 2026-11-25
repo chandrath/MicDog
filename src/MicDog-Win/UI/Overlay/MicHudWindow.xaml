@@ -24,10 +24,11 @@
         <Storyboard x:Key="FadeOutStoryboard">
             <DoubleAnimation Storyboard.TargetProperty="Opacity" From="1.0" To="0.0" Duration="0:0:0.15" />
         </Storyboard>
-        <Storyboard x:Key="DotPulseStoryboard" RepeatBehavior="Forever" AutoReverse="True">
-            <DoubleAnimation Storyboard.TargetName="DotScale" Storyboard.TargetProperty="ScaleX" From="1.0" To="1.35" Duration="0:0:0.6" />
-            <DoubleAnimation Storyboard.TargetName="DotScale" Storyboard.TargetProperty="ScaleY" From="1.0" To="1.35" Duration="0:0:0.6" />
-            <DoubleAnimation Storyboard.TargetName="StatusDot" Storyboard.TargetProperty="Opacity" From="1.0" To="0.5" Duration="0:0:0.6" />
+        <Storyboard x:Key="DotPulseStoryboard" RepeatBehavior="Forever">
+            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="StatusTallyOn" Storyboard.TargetProperty="Opacity" Duration="0:0:1.30">
+                <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="1.0"/>
+                <DiscreteDoubleKeyFrame KeyTime="0:0:0.65" Value="0.0"/>
+            </DoubleAnimationUsingKeyFrames>
         </Storyboard>
 
         <LinearGradientBrush x:Key="DarkSpecularBrush" StartPoint="0,0" EndPoint="1,1">
@@ -102,21 +103,34 @@
 
         <Grid VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- 1. Live Pulse Dot or Slashed Mute Glyphs -->
-            <Grid Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Ellipse x:Name="StatusGlow" Width="18" Height="18" Fill="#45EF4444" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="#EF4444" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
-                    <Ellipse.RenderTransform>
-                        <ScaleTransform x:Name="DotScale" ScaleX="1.0" ScaleY="1.0"/>
-                    </Ellipse.RenderTransform>
-                </Ellipse>
-                <TextBlock x:Name="TxtMuteGlyph" Text="🔇" FontSize="12" Foreground="#EF4444" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+            <!-- 1. Studio Tally Light (Recording) OR Large 24x24 Vector Mic SVG (Ready / Muted) -->
+            <Grid Grid.Column="0" MinWidth="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <!-- Stream Deck-style Studio Tally Light -->
+                <Grid x:Name="StatusTallyPanel" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- Crisp rich crimson base (Red-700 #B91C1C) for OFF phase - sharp edge, no halo smudge -->
+                    <Ellipse Width="16" Height="16" Fill="#B91C1C" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <!-- Bright glowing tally (ON phase) -->
+                    <Grid x:Name="StatusTallyOn">
+                        <Ellipse Width="24" Height="24" Fill="#45FF1E1E" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Ellipse Width="19" Height="19" Fill="#8CFF2D2D" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Ellipse Width="16" Height="16" Fill="#FF2D2D" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Ellipse Width="6" Height="2.6" Fill="#B8FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,5.5,0,0"/>
+                    </Grid>
+                </Grid>
+
+                <!-- Large 24x24 Vector Microphone SVG (Green = Ready, Red Slashed = Muted) -->
+                <Viewbox x:Name="StatusMicIcon" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Canvas Width="24" Height="24">
+                        <Path x:Name="StatusMicPath" Fill="#EF4444" Data="M12,14 A3,3 0 0,0 15,11 V5 A3,3 0 0,0 9,5 V11 A3,3 0 0,0 12,14 Z M17,11 A5,5 0 0,1 7,11 H5 A7,7 0 0,0 11,17.92 V21 H13 V17.92 A7,7 0 0,0 19,11 H17 Z"/>
+                        <Line x:Name="StatusMicSlash" X1="4" Y1="4" X2="20" Y2="20" Stroke="#EF4444" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Canvas>
+                </Viewbox>
             </Grid>
 
             <!-- 2. App Icon Rail -->
@@ -125,15 +139,13 @@
             </StackPanel>
 
             <!-- 3. Dynamic Island Typography -->
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+            <StackPanel x:Name="TextInfoPanel" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
                 <TextBlock x:Name="TxtAppName" Text="Application Name" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="TxtStatus" Text="Microphone Active" FontSize="10.5" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
             </StackPanel>
 
             <!-- 4. Quick Action Controls -->
             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="BtnMuteAction" Style="{StaticResource IslandIconBtn}" Content="🔇" Margin="0,0,2,0"
-                        FontSize="11" ToolTip="Toggle Microphone Mute" Click="OnMuteButtonClicked"/>
                 <Button x:Name="BtnDismiss" Style="{StaticResource IslandIconBtn}" Content="✕"
                         FontSize="10" ToolTip="Dismiss" Click="OnDismissClicked"/>
             </StackPanel>

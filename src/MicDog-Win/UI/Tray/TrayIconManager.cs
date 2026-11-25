@@ -27,6 +27,7 @@ namespace MicDog.UI.Tray
         public event Action? OpenDashboardRequested;
         public event Action? ExitRequested;
         public event Action<string>? OverlayModeChanged;
+        public event Action<bool>? BlinkPhaseChanged;
 
         public TrayIconManager()
         {
@@ -45,7 +46,7 @@ namespace MicDog.UI.Tray
 
             _contextMenu = BuildContextMenu();
 
-            _blinkTimer = new System.Windows.Forms.Timer { Interval = 650 };
+            _blinkTimer = new System.Windows.Forms.Timer { Interval = 100 };
             _blinkTimer.Tick += OnBlinkTimerTick;
 
             _notifyIcon.MouseUp += OnNotifyIconMouseUp;
@@ -116,6 +117,9 @@ namespace MicDog.UI.Tray
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")) { Tag = "mode:Persistent", Padding = itemPad });
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss")) { Tag = "mode:AutoDismiss", Padding = itemPad });
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled")) { Tag = "mode:Disabled", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripSeparator());
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Detailed", null, (s, e) => SetOverlayStyle("Detailed")) { Tag = "style:Detailed", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Compact", null, (s, e) => SetOverlayStyle("Compact")) { Tag = "style:Compact", Padding = itemPad });
             overlaySubMenu.DropDownItems.Add(new ToolStripSeparator());
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Left", null, (s, e) => SetOverlayPosition(horiz: "Left")) { Tag = "h:Left", Padding = itemPad });
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Center", null, (s, e) => SetOverlayPosition(horiz: "Center")) { Tag = "h:Center", Padding = itemPad });
@@ -198,6 +202,14 @@ namespace MicDog.UI.Tray
             OverlayModeChanged?.Invoke(mode);
         }
 
+        private void SetOverlayStyle(string style)
+        {
+            UserSettingsManager.Current.OverlayStyle = style;
+            UserSettingsManager.Save();
+            UpdateOverlaySubMenuChecks();
+            OverlayModeChanged?.Invoke(UserSettingsManager.Current.OverlayMode);
+        }
+
         private void SetOverlayPosition(string? horiz = null, string? vert = null)
         {
             if (horiz != null) UserSettingsManager.Current.OverlayHorizontal = horiz;
@@ -212,6 +224,7 @@ namespace MicDog.UI.Tray
             if (_contextMenu.Items.Count > 4 && _contextMenu.Items[4] is ToolStripMenuItem overlaySubMenu)
             {
                 string currentMode = UserSettingsManager.Current.OverlayMode;
+                string currentStyle = string.IsNullOrWhiteSpace(UserSettingsManager.Current.OverlayStyle) ? AppConfig.Defaults.OverlayStyle : UserSettingsManager.Current.OverlayStyle;
                 string currentH = UserSettingsManager.Current.OverlayHorizontal;
                 string currentV = UserSettingsManager.Current.OverlayVertical;
 
@@ -220,6 +233,7 @@ namespace MicDog.UI.Tray
                     if (item is ToolStripMenuItem mi && mi.Tag is string tag)
                     {
                         bool isChecked = tag.StartsWith("mode:") ? tag.Substring(5).Equals(currentMode, StringComparison.OrdinalIgnoreCase) :
+                                         tag.StartsWith("style:") ? tag.Substring(6).Equals(currentStyle, StringComparison.OrdinalIgnoreCase) :
                                          tag.StartsWith("h:") ? tag.Substring(2).Equals(currentH, StringComparison.OrdinalIgnoreCase) :
                                          tag.StartsWith("v:") && tag.Substring(2).Equals(currentV, StringComparison.OrdinalIgnoreCase);
                         mi.Text = (isChecked ? "✓ " : "   ") + mi.Text?.TrimStart('✓', ' ');
@@ -252,8 +266,10 @@ namespace MicDog.UI.Tray
             }
             else if (_isRecording)
             {
+                _blinkPhase = (Environment.TickCount64 / 650) % 2 == 0;
                 if (!_blinkTimer.Enabled) _blinkTimer.Start();
                 _notifyIcon.Icon = _blinkPhase ? _recOnIcon : _recOffIcon;
+                BlinkPhaseChanged?.Invoke(_blinkPhase);
                 string appText = string.IsNullOrEmpty(activeApp) ? "Recording" : activeApp;
                 _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - REC: {appText} (Click to Mute)");
             }
@@ -271,8 +287,13 @@ namespace MicDog.UI.Tray
         {
             if (_isRecording && !_isMuted && _micCount > 0)
             {
-                _blinkPhase = !_blinkPhase;
-                _notifyIcon.Icon = _blinkPhase ? _recOnIcon : _recOffIcon;
+                bool phase = (Environment.TickCount64 / 650) % 2 == 0;
+                if (_blinkPhase != phase)
+                {
+                    _blinkPhase = phase;
+                    _notifyIcon.Icon = _blinkPhase ? _recOnIcon : _recOffIcon;
+                    BlinkPhaseChanged?.Invoke(_blinkPhase);
+                }
             }
         }
 

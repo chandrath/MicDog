@@ -100,6 +100,7 @@ namespace MicDog
             _trayManager.OpenDashboardRequested += ShowDashboard;
             _trayManager.ExitRequested += ExitApplication;
             _trayManager.OverlayModeChanged += mode => OnSettingsChanged();
+            _trayManager.BlinkPhaseChanged += phase => _hudWindow?.SetBlinkPhase(phase);
 
             // Wire Dashboard Actions
             _dashboardWindow.SettingsChanged += OnSettingsChanged;
@@ -288,6 +289,7 @@ namespace MicDog
         private void ShowDashboard()
         {
             if (_dashboardWindow == null) return;
+            _dashboardWindow.SelectDevicesTab();
             if (_captureMonitor != null)
             {
                 _dashboardWindow.UpdateActiveSessions(_captureMonitor.CurrentActiveApplications, _captureMonitor.CurrentMicrophoneDevice);

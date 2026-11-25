@@ -40,6 +40,7 @@ namespace MicDog.UI.Dashboard
         private int _currentTabIndex;
         private bool _isRecordingHotkey;
         private string _recordedHotkey = "Ctrl+Alt+M";
+        private string _overlayStyle = AppConfig.Defaults.OverlayStyle;
         private string _overlayHorizontal = AppConfig.Defaults.OverlayHorizontal;
         private string _overlayVertical = AppConfig.Defaults.OverlayVertical;
         private List<AppProcessDetails> _activeSessions = new();
@@ -214,6 +215,8 @@ namespace MicDog.UI.Dashboard
             if (tabIndex == 1) LoadHistory();
         }
 
+        public void SelectDevicesTab() => SetActiveTab(0);
+
         private void OnNavDevicesClicked(object sender, RoutedEventArgs e) => SetActiveTab(0);
         private void OnNavHistoryClicked(object sender, RoutedEventArgs e) => SetActiveTab(1);
         private void OnNavSettingsClicked(object sender, RoutedEventArgs e) => SetActiveTab(2);
@@ -279,15 +282,28 @@ namespace MicDog.UI.Dashboard
 
                 var subPanel = new TextBlock
                 {
-                    Text = $"🎙️ {_activeMicName} • {(!string.IsNullOrEmpty(app.ExecutablePath) ? app.ExecutablePath : "Path Unavailable")}",
+                    Text = $"🎙️ {_activeMicName}",
                     FontSize = 11,
                     Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     Margin = new Thickness(0, 2, 0, 0)
                 };
 
+                string exePath = !string.IsNullOrEmpty(app.ExecutablePath) ? app.ExecutablePath : "Path Unavailable";
+                var pathPanel = new TextBlock
+                {
+                    Text = $"📁 {exePath}",
+                    FontSize = 10.5,
+                    Opacity = 0.85,
+                    Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
+                    TextWrapping = TextWrapping.Wrap,
+                    ToolTip = exePath,
+                    Margin = new Thickness(0, 2, 0, 0)
+                };
+
                 details.Children.Add(titlePanel);
                 details.Children.Add(subPanel);
+                details.Children.Add(pathPanel);
 
                 var actionsPanel = new StackPanel { Orientation = WpfOrientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 int pid = app.ProcessId;
@@ -654,6 +670,7 @@ namespace MicDog.UI.Dashboard
             ChkEnableAudioFeedback.IsChecked = s.EnableAudioFeedback;
             _recordedHotkey = s.MuteHotkey;
             TxtHotkeyDisplay.Text = string.IsNullOrWhiteSpace(_recordedHotkey) ? "None (Click to set)" : _recordedHotkey;
+            _overlayStyle = string.IsNullOrWhiteSpace(s.OverlayStyle) ? AppConfig.Defaults.OverlayStyle : s.OverlayStyle;
             _overlayHorizontal = s.OverlayHorizontal;
             _overlayVertical = s.OverlayVertical;
             UpdateOverlayPositionButtons();
@@ -683,6 +700,7 @@ namespace MicDog.UI.Dashboard
             s.RunAtStartup = ChkRunAtStartup.IsChecked == true;
             s.EnableAudioFeedback = ChkEnableAudioFeedback.IsChecked == true;
             s.MuteHotkey = _recordedHotkey;
+            s.OverlayStyle = _overlayStyle;
             s.OverlayHorizontal = _overlayHorizontal;
             s.OverlayVertical = _overlayVertical;
             s.IgnoreSoundSettings = ChkIgnoreSoundSettings.IsChecked == true;
@@ -693,6 +711,15 @@ namespace MicDog.UI.Dashboard
             UserSettingsManager.Save();
             SettingsChanged?.Invoke();
             WpfMessageBox.Show("Settings saved and applied successfully.", AppConfig.DisplayName, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void OnOverlayStyleClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is WpfButton btn && btn.Tag is string val)
+            {
+                _overlayStyle = val;
+                UpdateOverlayPositionButtons();
+            }
         }
 
         private void OnOverlayHorizontalClicked(object sender, RoutedEventArgs e)
@@ -729,6 +756,8 @@ namespace MicDog.UI.Dashboard
                 b.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
             }
 
+            StyleBtn(BtnStyleDetailed, !_overlayStyle.Equals("Compact", StringComparison.OrdinalIgnoreCase));
+            StyleBtn(BtnStyleCompact, _overlayStyle.Equals("Compact", StringComparison.OrdinalIgnoreCase));
             StyleBtn(BtnPosLeft, _overlayHorizontal.Equals("Left", StringComparison.OrdinalIgnoreCase));
             StyleBtn(BtnPosCenter, _overlayHorizontal.Equals("Center", StringComparison.OrdinalIgnoreCase));
             StyleBtn(BtnPosRight, _overlayHorizontal.Equals("Right", StringComparison.OrdinalIgnoreCase));

@@ -443,10 +443,14 @@ public static class Program
             {
                 if (_lastState.MicCount > 0 && _lastState.IsInUse && !_lastState.IsMuted)
                 {
-                    _blinkPhase = !_blinkPhase;
-                    UpdateAllKeysDisplay();
+                    bool phase = (Environment.TickCount64 / 650) % 2 == 0;
+                    if (_blinkPhase != phase)
+                    {
+                        _blinkPhase = phase;
+                        UpdateAllKeysDisplay();
+                    }
                 }
-                await Task.Delay(650, ct);
+                await Task.Delay(120, ct);
             }
             catch { }
         }

@@ -18,8 +18,9 @@
     "TrayUnavailable": "Assets/Icons/tray_unavailable.ico"
   },
   "DefaultSettings": {
-    "Theme": "Light",
+    "Theme": "System",
     "OverlayMode": "Persistent",
+    "OverlayStyle": "Detailed",
     "OverlayHorizontal": "Right",
     "OverlayVertical": "Bottom",
     "EnableOverlay": true,

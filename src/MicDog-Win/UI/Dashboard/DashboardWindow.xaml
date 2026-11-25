@@ -248,6 +248,17 @@
                                     <Button x:Name="BtnPosBottom" Content="Bottom" Tag="Bottom" Click="OnOverlayVerticalClicked" Padding="12,5"/>
                                 </StackPanel>
                             </Grid>
+                            <Grid Margin="0,6,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Overlay Style:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button x:Name="BtnStyleDetailed" Content="Detailed" Tag="Detailed" Click="OnOverlayStyleClicked" Padding="12,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnStyleCompact" Content="Compact" Tag="Compact" Click="OnOverlayStyleClicked" Padding="12,5"/>
+                                </StackPanel>
+                            </Grid>
                             <CheckBox x:Name="ChkRunAtStartup" Content="Start MicDog automatically when Windows starts"/>
                             <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>
@@ -255,10 +266,10 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Theme Palette:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <ComboBox x:Name="CmbTheme" Grid.Column="1" Width="140" HorizontalAlignment="Left">
-                                    <ComboBoxItem Content="Dark (Default)" Tag="Dark" IsSelected="True"/>
+                                <ComboBox x:Name="CmbTheme" Grid.Column="1" Width="150" HorizontalAlignment="Left">
                                     <ComboBoxItem Content="Light" Tag="Light"/>
-                                    <ComboBoxItem Content="System" Tag="System"/>
+                                    <ComboBoxItem Content="Dark" Tag="Dark"/>
+                                    <ComboBoxItem Content="System (Auto)" Tag="System"/>
                                 </ComboBox>
                             </Grid>
                         </StackPanel>

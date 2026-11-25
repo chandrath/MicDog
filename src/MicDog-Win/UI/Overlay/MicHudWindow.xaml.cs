@@ -67,10 +67,10 @@ namespace MicDog.UI.Overlay
         private readonly DispatcherTimer _dismissTimer;
         private Storyboard? _fadeIn;
         private Storyboard? _fadeOut;
-        private Storyboard? _dotPulse;
 
         private List<AppProcessDetails> _currentApps = new();
         private string _currentMicDevice = string.Empty;
+        private bool _isCurrentlyMuted;
         private bool _isDismissedByUser;
         private AboutWindow? _aboutWindow;
 
@@ -97,7 +97,6 @@ namespace MicDog.UI.Overlay
 
             _fadeIn = (Storyboard)FindResource("FadeInStoryboard");
             _fadeOut = (Storyboard)FindResource("FadeOutStoryboard");
-            _dotPulse = (Storyboard)FindResource("DotPulseStoryboard");
 
             if (_fadeOut != null)
             {
@@ -111,11 +110,14 @@ namespace MicDog.UI.Overlay
         {
             var menu = new WpfContextMenu();
 
-            var openLocationItem = new WpfMenuItem { Header = "📁 Open Executable Location" };
+            var muteItem = new WpfMenuItem { Header = "🔇 Mute Microphone", FontWeight = FontWeights.Bold };
+            muteItem.Click += (s, e) => MuteToggleRequested?.Invoke();
+
+            var openLocationItem = new WpfMenuItem { Header = "📁 Open App Location" };
             openLocationItem.Click += (s, e) => OpenFirstAppFileLocation();
 
-            var muteItem = new WpfMenuItem { Header = "🔇 Toggle Microphone Mute" };
-            muteItem.Click += (s, e) => MuteToggleRequested?.Invoke();
+            var endTaskItem = new WpfMenuItem { Header = "🛑 End Task" };
+            endTaskItem.Click += (s, e) => EndFirstActiveAppTask();
 
             var posMenu = new WpfMenuItem { Header = "📍 Position" };
             var posItems = new List<(WpfMenuItem item, string kind, string val)>();
@@ -140,21 +142,51 @@ namespace MicDog.UI.Overlay
             AddPosItem("Top", "v", "Top");
             AddPosItem("Bottom", "v", "Bottom");
 
+            var compactItem = new WpfMenuItem { Header = "✨ Compact Mode", IsCheckable = true };
+            compactItem.Click += (s, e) =>
+            {
+                UserSettingsManager.Current.OverlayStyle = HudLayoutHelper.IsCompactMode() ? "Detailed" : "Compact";
+                UserSettingsManager.Save();
+                UpdateVisualState(_isCurrentlyMuted);
+                PositionOverlay();
+                OverlaySettingsChanged?.Invoke();
+            };
+
             var aboutItem = new WpfMenuItem { Header = "ℹ About MicDog" };
             aboutItem.Click += (s, e) => OnAboutClicked();
 
             var dismissItem = new WpfMenuItem { Header = "✕ Dismiss Overlay" };
             dismissItem.Click += (s, e) => OnDismissClicked(s, e);
 
-            menu.Items.Add(openLocationItem);
             menu.Items.Add(muteItem);
+            menu.Items.Add(openLocationItem);
+            menu.Items.Add(endTaskItem);
+            menu.Items.Add(new WpfSeparator());
             menu.Items.Add(posMenu);
+            menu.Items.Add(compactItem);
             menu.Items.Add(aboutItem);
             menu.Items.Add(new WpfSeparator());
             menu.Items.Add(dismissItem);
 
             menu.Opened += (s, e) =>
             {
+                muteItem.Header = _isCurrentlyMuted ? "🔊 Unmute Microphone" : "🔇 Mute Microphone";
+
+                if (_currentApps.Count > 0)
+                {
+                    string appName = _currentApps[0].FriendlyName;
+                    openLocationItem.Header = $"📁 Open {appName} Location";
+                    openLocationItem.Visibility = Visibility.Visible;
+                    endTaskItem.Header = $"🛑 End {appName} Task";
+                    endTaskItem.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    openLocationItem.Visibility = Visibility.Collapsed;
+                    endTaskItem.Visibility = Visibility.Collapsed;
+                }
+
+                compactItem.IsChecked = HudLayoutHelper.IsCompactMode();
                 string curH = UserSettingsManager.Current.OverlayHorizontal;
                 string curV = UserSettingsManager.Current.OverlayVertical;
                 foreach (var (mi, kind, val) in posItems)
@@ -168,11 +200,36 @@ namespace MicDog.UI.Overlay
             HudCard.ContextMenu = menu;
         }
 
+        private void EndFirstActiveAppTask()
+        {
+            if (_currentApps.Count == 0) return;
+            var app = _currentApps[0];
+            var res = System.Windows.MessageBox.Show(
+                $"Force close '{app.FriendlyName}' (PID: {app.ProcessId})?\nAny unsaved work in that application may be lost.",
+                "End Task",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (res == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    using var proc = Process.GetProcessById(app.ProcessId);
+                    proc.Kill();
+                }
+                catch { }
+            }
+        }
+
         public void RepositionIfVisible()
         {
             Dispatcher.Invoke(() =>
             {
-                if (IsVisible) PositionOverlay();
+                if (IsVisible)
+                {
+                    UpdateVisualState(_isCurrentlyMuted);
+                    PositionOverlay();
+                }
             });
         }
 
@@ -303,16 +360,18 @@ namespace MicDog.UI.Overlay
             for (int i = 0; i < displayCount; i++)
             {
                 var app = _currentApps[i];
+                string pathLine = string.IsNullOrWhiteSpace(app.ExecutablePath) ? string.Empty : $"\n{app.ExecutablePath}";
                 var img = new WpfImage
                 {
-                    Width = 22,
-                    Height = 22,
+                    Width = 24,
+                    Height = 24,
                     Source = app.AppIconSource,
                     Margin = new Thickness(0, 0, 5, 0),
-                    ToolTip = $"{app.FriendlyName} (PID: {app.ProcessId})",
+                    ToolTip = $"{app.FriendlyName} (PID: {app.ProcessId}){pathLine}\nUsing: {_currentMicDevice}",
                     HorizontalAlignment = WpfHorizontalAlignment.Center,
                     VerticalAlignment = WpfVerticalAlignment.Center
                 };
+                System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
                 IconRail.Children.Add(img);
             }
 
@@ -338,23 +397,35 @@ namespace MicDog.UI.Overlay
             }
         }
 
+        public void SetBlinkPhase(bool isOn)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (StatusTallyPanel.Visibility == Visibility.Visible)
+                {
+                    StatusTallyOn.Visibility = isOn ? Visibility.Visible : Visibility.Collapsed;
+                }
+            });
+        }
+
         private void UpdateVisualState(bool isMuted)
         {
+            _isCurrentlyMuted = isMuted;
+            HudLayoutHelper.ApplyStyle(HudCard, IconRail, TextInfoPanel, BtnDismiss, isMuted);
             bool isLight = UserSettingsManager.Current.Theme.Equals("Light", StringComparison.OrdinalIgnoreCase) ||
                            (UserSettingsManager.Current.Theme.Equals("System", StringComparison.OrdinalIgnoreCase) && SystemThemeWatcher.IsSystemLightTheme());
 
             if (isMuted)
             {
-                StatusGlow.Visibility = Visibility.Collapsed;
-                StatusDot.Visibility = Visibility.Collapsed;
-                TxtMuteGlyph.Visibility = Visibility.Visible;
-                _dotPulse?.Stop();
+                StatusTallyPanel.Visibility = Visibility.Collapsed;
+                StatusMicIcon.Visibility = Visibility.Visible;
+                var redBrush = new SolidColorBrush(MediaColor.FromRgb(239, 68, 68));
+                StatusMicPath.Fill = redBrush;
+                StatusMicSlash.Visibility = Visibility.Visible;
 
-                TxtAppName.Text = "Microphone Muted";
-                TxtStatus.Text = "Hardware capture blocked";
-                HudCard.ToolTip = "Microphone Muted — Click to view Dashboard";
-                BtnMuteAction.Content = "🎙️";
-                BtnMuteAction.ToolTip = "Click to Unmute";
+                TxtAppName.Text = "Mic Muted";
+                TxtStatus.Text = "Capture blocked";
+                HudCard.ToolTip = "Mic Muted — Click to view Dashboard";
 
                 if (isLight)
                 {
@@ -362,7 +433,6 @@ namespace MicDog.UI.Overlay
                     HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(120, 248, 113, 113));
                     TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(220, 38, 38));
                     TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(153, 27, 27));
-                    BtnMuteAction.Foreground = new SolidColorBrush(MediaColor.FromRgb(220, 38, 38));
                     BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
                 }
                 else
@@ -371,19 +441,26 @@ namespace MicDog.UI.Overlay
                     HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(70, 248, 113, 113));
                     TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(248, 113, 113));
                     TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
-                    BtnMuteAction.Foreground = WpfBrushes.White;
                     BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
                 }
             }
             else
             {
-                StatusGlow.Visibility = Visibility.Visible;
-                StatusDot.Visibility = Visibility.Visible;
-                TxtMuteGlyph.Visibility = Visibility.Collapsed;
-                _dotPulse?.Begin();
-
-                BtnMuteAction.Content = "🔇";
-                BtnMuteAction.ToolTip = "Click to Mute";
+                bool isRecordingApp = _currentApps.Count > 0;
+                if (isRecordingApp)
+                {
+                    StatusTallyPanel.Visibility = Visibility.Visible;
+                    StatusMicIcon.Visibility = Visibility.Collapsed;
+                    StatusTallyOn.Visibility = ((Environment.TickCount64 / 650) % 2 == 0) ? Visibility.Visible : Visibility.Collapsed;
+                }
+                else
+                {
+                    StatusTallyPanel.Visibility = Visibility.Collapsed;
+                    StatusMicIcon.Visibility = Visibility.Visible;
+                    var greenColor = isLight ? MediaColor.FromRgb(22, 163, 74) : MediaColor.FromRgb(34, 197, 94);
+                    StatusMicPath.Fill = new SolidColorBrush(greenColor);
+                    StatusMicSlash.Visibility = Visibility.Collapsed;
+                }
 
                 if (isLight)
                 {
@@ -391,7 +468,6 @@ namespace MicDog.UI.Overlay
                     HudCard.BorderBrush = (System.Windows.Media.Brush)FindResource("LightSpecularBrush");
                     TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(15, 23, 42));
                     TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(100, 116, 139));
-                    BtnMuteAction.Foreground = new SolidColorBrush(MediaColor.FromRgb(71, 85, 105));
                     BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(100, 116, 139));
                 }
                 else
@@ -400,15 +476,14 @@ namespace MicDog.UI.Overlay
                     HudCard.BorderBrush = (System.Windows.Media.Brush)FindResource("DarkSpecularBrush");
                     TxtAppName.Foreground = WpfBrushes.White;
                     TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
-                    BtnMuteAction.Foreground = WpfBrushes.White;
                     BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
                 }
 
                 if (_currentApps.Count == 0)
                 {
-                    TxtAppName.Text = "Microphone Live";
-                    TxtStatus.Text = !string.IsNullOrWhiteSpace(_currentMicDevice) ? _currentMicDevice : "Audio capture active";
-                    HudCard.ToolTip = "Audio capture active — Click to view Dashboard";
+                    TxtAppName.Text = "Mic Ready";
+                    TxtStatus.Text = !string.IsNullOrWhiteSpace(_currentMicDevice) ? _currentMicDevice : "Ready to capture";
+                    HudCard.ToolTip = "Mic Ready — Click to view Dashboard";
                 }
                 else if (_currentApps.Count == 1)
                 {
@@ -433,16 +508,10 @@ namespace MicDog.UI.Overlay
 
         private void OnCardClicked(object sender, MouseButtonEventArgs e)
         {
-            if (e.OriginalSource is FrameworkElement fe && (fe == BtnDismiss || fe.Parent == BtnDismiss || fe == BtnMuteAction || fe.Parent == BtnMuteAction))
+            if (e.OriginalSource is FrameworkElement fe && (fe == BtnDismiss || fe.Parent == BtnDismiss))
                 return;
 
             OpenDashboardRequested?.Invoke();
-        }
-
-        private void OnMuteButtonClicked(object sender, RoutedEventArgs e)
-        {
-            e.Handled = true;
-            MuteToggleRequested?.Invoke();
         }
 
         public void HideNotification()
@@ -451,7 +520,6 @@ namespace MicDog.UI.Overlay
             {
                 _isDismissedByUser = false;
                 _dismissTimer.Stop();
-                _dotPulse?.Stop();
                 _fadeOut?.Begin(HudCard);
             });
         }

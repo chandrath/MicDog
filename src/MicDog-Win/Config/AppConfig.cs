@@ -38,8 +38,9 @@ namespace MicDog.Config
 
     public class DevConfigDefaultSettings
     {
-        public string Theme { get; set; } = "Light";
+        public string Theme { get; set; } = "System";
         public string OverlayMode { get; set; } = "Persistent";
+        public string OverlayStyle { get; set; } = "Detailed";
         public string OverlayHorizontal { get; set; } = "Right";
         public string OverlayVertical { get; set; } = "Bottom";
         public bool EnableOverlay { get; set; } = true;
