@@ -56,12 +56,50 @@ namespace MicDog.UI.Dashboard
             _displayedHistoryCount = AppConfig.PrivacyLog.InitialDisplayCount;
 
             Loaded += OnWindowLoaded;
+            Activated += (s, e) => UpdateStreamDeckStatusCard();
             Closing += (s, e) => { e.Cancel = true; Hide(); _deviceManager.StopMonitoring(); };
+        }
+
+        private void UpdateStreamDeckStatusCard()
+        {
+            string manifestPath = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "Elgato", "StreamDeck", "Plugins", "com.appsphinx.micdog.sdPlugin", "manifest.json");
+
+            if (File.Exists(manifestPath))
+            {
+                var green = new SolidColorBrush(WpfColor.FromRgb(16, 185, 129));
+                DotStreamDeckStatus.Fill = green;
+                TxtStreamDeckStatus.Foreground = green;
+                TxtStreamDeckStatus.Text = "Elgato Stream Deck: Installed & Ready";
+                RunStreamDeckDesc.Text = "Plugin detected. Monitor mic status & mute directly from your keypad. If keys don't respond, verify your firewall allows local loopback (127.0.0.1) for MicDog.StreamDeck.exe, or ";
+                RunStreamDeckLink.Text = "reinstall the latest release.";
+            }
+            else
+            {
+                var amber = new SolidColorBrush(WpfColor.FromRgb(245, 158, 11));
+                DotStreamDeckStatus.Fill = amber;
+                TxtStreamDeckStatus.Foreground = amber;
+                TxtStreamDeckStatus.Text = "Elgato Stream Deck: Not Installed";
+                RunStreamDeckDesc.Text = "Plugin not detected. Run the installer with Stream Deck selected, or ";
+                RunStreamDeckLink.Text = "download the latest release.";
+            }
+        }
+
+        private void OnStreamDeckReleaseClicked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string latestUrl = $"{AppConfig.GitHubUrl.TrimEnd('/')}/releases/latest";
+                Process.Start(new ProcessStartInfo(latestUrl) { UseShellExecute = true });
+            }
+            catch { }
         }
 
         private void OnWindowLoaded(object sender, RoutedEventArgs e)
         {
             LoadSettings();
+            UpdateStreamDeckStatusCard();
             string savedTheme = UserSettingsManager.Current.Theme;
             ApplyTheme(savedTheme);
 

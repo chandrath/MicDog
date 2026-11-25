@@ -8,16 +8,16 @@ namespace MicDog.Core.Storage
 {
     public class UserSettings
     {
-        public string Theme { get; set; } = "Dark";
-        public string OverlayMode { get; set; } = "Persistent";
-        public bool EnableOverlay { get; set; } = true;
-        public int OverlayDisplayDurationMs { get; set; } = 3500;
-        public bool EnableAudioFeedback { get; set; } = true;
-        public string MuteHotkey { get; set; } = "Ctrl+Alt+M";
-        public bool RunAtStartup { get; set; } = false;
-        public bool AutoMuteOnIdle { get; set; } = false;
-        public int AutoMuteIdleTimeoutMinutes { get; set; } = 10;
-        public string TrayBlinkMode { get; set; } = "PulseGlow";
+        public string Theme { get; set; } = AppConfig.Defaults.Theme;
+        public string OverlayMode { get; set; } = AppConfig.Defaults.OverlayMode;
+        public bool EnableOverlay { get; set; } = AppConfig.Defaults.EnableOverlay;
+        public int OverlayDisplayDurationMs { get; set; } = AppConfig.Defaults.OverlayDisplayDurationMs;
+        public bool EnableAudioFeedback { get; set; } = AppConfig.Defaults.EnableAudioFeedback;
+        public string MuteHotkey { get; set; } = AppConfig.Defaults.MuteHotkey;
+        public bool RunAtStartup { get; set; } = AppConfig.Defaults.RunAtStartup;
+        public bool AutoMuteOnIdle { get; set; } = AppConfig.Defaults.AutoMuteOnIdle;
+        public int AutoMuteIdleTimeoutMinutes { get; set; } = AppConfig.Defaults.AutoMuteIdleTimeoutMinutes;
+        public string TrayBlinkMode { get; set; } = AppConfig.Defaults.TrayBlinkMode;
         public bool IgnoreSoundSettings { get; set; } = true;
     }
 

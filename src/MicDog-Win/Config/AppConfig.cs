@@ -12,7 +12,7 @@ namespace MicDog.Config
         public string Vendor { get; set; } = "Appsphinx";
         public string Developer { get; set; } = "Shree";
         public string License { get; set; } = "GPL-3.0";
-        public string GitHubUrl { get; set; } = "https://github.com/Appsphinx/MicDog";
+        public string GitHubUrl { get; set; } = "https://github.com/chandrath/MicDog";
         public string CopyrightTemplate { get; set; } = "Copyright © {Year} Appsphinx. All rights reserved.";
         public string Version { get; set; } = "0.9.0.1";
         public string Description { get; set; } = "Real-time microphone usage monitor, privacy guard, and global mute manager for Windows.";
@@ -38,7 +38,7 @@ namespace MicDog.Config
 
     public class DevConfigDefaultSettings
     {
-        public string Theme { get; set; } = "System";
+        public string Theme { get; set; } = "Light";
         public string OverlayMode { get; set; } = "Persistent";
         public bool EnableOverlay { get; set; } = true;
         public int OverlayDisplayDurationMs { get; set; } = 3500;

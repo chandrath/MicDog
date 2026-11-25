@@ -277,6 +277,7 @@ namespace MicDog
             }
 
             _hotkeyManager?.Register(UserSettingsManager.Current.MuteHotkey);
+            _trayManager?.ApplyTheme();
             _trayManager?.UpdateOverlaySubMenuChecks();
             _captureMonitor?.CheckCurrentState();
             SyncState();

@@ -299,6 +299,22 @@
                             <Button Content="📁 Open Config Folder" Click="OnOpenConfigFolderClicked" Margin="4"/>
                         </WrapPanel>
                     </Border>
+
+                    <!-- Elgato Stream Deck Integration Status Card -->
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <Ellipse x:Name="DotStreamDeckStatus" Width="9" Height="9" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="TxtStreamDeckStatus" Text="Elgato Stream Deck: Installed &amp; Ready" FontWeight="SemiBold" FontSize="13.5" Foreground="#10B981" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtStreamDeckDetail" TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{DynamicResource TextSecondaryBrush}">
+                                <Run x:Name="RunStreamDeckDesc" Text=""/>
+                                <Hyperlink x:Name="LinkStreamDeckRelease" Click="OnStreamDeckReleaseClicked" Foreground="{DynamicResource AccentBrush}">
+                                    <Run x:Name="RunStreamDeckLink" Text=""/>
+                                </Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 
