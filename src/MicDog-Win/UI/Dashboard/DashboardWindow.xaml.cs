@@ -906,6 +906,15 @@ namespace MicDog.UI.Dashboard
         }
 
         private void OnToggleMuteClicked(object sender, RoutedEventArgs e) => MuteToggleRequested?.Invoke();
+
+        private void OnOpenWindowsSoundClicked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("rundll32.exe", "shell32.dll,Control_RunDLL mmsys.cpl,,1") { UseShellExecute = true });
+            }
+            catch { }
+        }
         private void OnCloseClicked(object sender, RoutedEventArgs e) => Hide();
 
         private void OnOpenConfigFileClicked(object sender, RoutedEventArgs e)

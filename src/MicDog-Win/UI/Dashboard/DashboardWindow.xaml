@@ -192,7 +192,14 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="Connected Audio Capture Endpoints &amp; Real-Time Peak Meters" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Connected Audio Capture Endpoints &amp; Real-Time Peak Meters" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="1" Content="🎛 Windows Sound" Click="OnOpenWindowsSoundClicked" Padding="10,4" FontSize="12" ToolTip="Open classic Windows Sound Recording devices (mmsys.cpl)"/>
+                    </Grid>
                     <StackPanel x:Name="DeviceListContainer">
                         <!-- Populated dynamically with live device cards -->
                     </StackPanel>
@@ -369,7 +376,7 @@
                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Inactivity Privacy Guard" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
-                            <CheckBox x:Name="ChkIgnoreSoundSettings" Content="Ignore Windows Sound Settings (mmsys.cpl) level meter"/>
+                            <CheckBox x:Name="ChkIgnoreSoundSettings" Content="Don't detect Windows Sound as mic usage (Alerts &amp; Privacy History)" ToolTip="Prevents the live volume bar inside Windows Sound Settings from triggering MicDog's Recording alert."/>
                             <CheckBox x:Name="ChkAutoMuteOnIdle" Content="Auto-mute microphone when system is idle (no mouse/keyboard)"/>
                             <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>
