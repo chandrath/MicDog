@@ -371,6 +371,7 @@ namespace MicDog.UI.Overlay
                     : (isMuted ? OverlayMicState.Muted : (apps.Count > 0 ? OverlayMicState.Recording : OverlayMicState.Ready));
 
                 bool isInitial = !_lastEvaluatedState.HasValue;
+                OverlayMicState? prevState = _lastEvaluatedState;
                 bool stateChanged = isInitial || _lastEvaluatedState!.Value != nextState;
 
                 if (stateChanged)
@@ -396,9 +397,11 @@ namespace MicDog.UI.Overlay
                     return;
                 }
 
-                // Avoid popping up "Mic Ready" on initial app boot when set to AutoHide
-                if (isInitial && !forceShow && nextState == OverlayMicState.Ready && string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase))
+                // Avoid popping up "Mic Ready" on initial boot or right after Recording ends when set to AutoHide
+                if (!forceShow && nextState == OverlayMicState.Ready && string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase)
+                    && (isInitial || prevState == OverlayMicState.Recording))
                 {
+                    if (IsVisible) HideNotification();
                     return;
                 }
 
