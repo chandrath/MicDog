@@ -90,7 +90,6 @@ namespace MicDog
             _captureMonitor = new WasapiCaptureMonitor(800);
             _deviceManager = new WasapiDeviceManager();
             _hudWindow = new MicHudWindow();
-            _dashboardWindow = new DashboardWindow();
             _trayManager = new TrayIconManager();
             _idleDetector = new IdleDetector();
             _hotkeyManager = new GlobalHotkeyManager();
@@ -101,10 +100,6 @@ namespace MicDog
             _trayManager.ExitRequested += ExitApplication;
             _trayManager.OverlayModeChanged += mode => OnSettingsChanged();
             _trayManager.BlinkPhaseChanged += phase => _hudWindow?.SetBlinkPhase(phase);
-
-            // Wire Dashboard Actions
-            _dashboardWindow.SettingsChanged += OnSettingsChanged;
-            _dashboardWindow.MuteToggleRequested += OnToggleMute;
 
             // Wire HUD Actions
             _hudWindow.MuteToggleRequested += OnToggleMute;
@@ -288,7 +283,12 @@ namespace MicDog
 
         private void ShowDashboard()
         {
-            if (_dashboardWindow == null) return;
+            if (_dashboardWindow == null)
+            {
+                _dashboardWindow = new DashboardWindow();
+                _dashboardWindow.SettingsChanged += OnSettingsChanged;
+                _dashboardWindow.MuteToggleRequested += OnToggleMute;
+            }
             _dashboardWindow.SelectDevicesTab();
             if (_captureMonitor != null)
             {
