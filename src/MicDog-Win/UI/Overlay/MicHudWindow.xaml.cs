@@ -55,6 +55,9 @@ namespace MicDog.UI.Overlay
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
+
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT
         {
@@ -73,6 +76,7 @@ namespace MicDog.UI.Overlay
 
         public event Action? MuteToggleRequested;
         public event Action? OpenDashboardRequested;
+        public event Action? OverlaySettingsChanged;
 
         public MicHudWindow()
         {
@@ -113,6 +117,29 @@ namespace MicDog.UI.Overlay
             var muteItem = new WpfMenuItem { Header = "🔇 Toggle Microphone Mute" };
             muteItem.Click += (s, e) => MuteToggleRequested?.Invoke();
 
+            var posMenu = new WpfMenuItem { Header = "📍 Position" };
+            var posItems = new List<(WpfMenuItem item, string kind, string val)>();
+            void AddPosItem(string label, string kind, string val)
+            {
+                var mi = new WpfMenuItem { Header = label, IsCheckable = true };
+                mi.Click += (s, e) =>
+                {
+                    if (kind == "h") UserSettingsManager.Current.OverlayHorizontal = val;
+                    else UserSettingsManager.Current.OverlayVertical = val;
+                    UserSettingsManager.Save();
+                    PositionOverlay();
+                    OverlaySettingsChanged?.Invoke();
+                };
+                posMenu.Items.Add(mi);
+                posItems.Add((mi, kind, val));
+            }
+            AddPosItem("Left", "h", "Left");
+            AddPosItem("Center", "h", "Center");
+            AddPosItem("Right", "h", "Right");
+            posMenu.Items.Add(new WpfSeparator());
+            AddPosItem("Top", "v", "Top");
+            AddPosItem("Bottom", "v", "Bottom");
+
             var aboutItem = new WpfMenuItem { Header = "ℹ About MicDog" };
             aboutItem.Click += (s, e) => OnAboutClicked();
 
@@ -121,9 +148,22 @@ namespace MicDog.UI.Overlay
 
             menu.Items.Add(openLocationItem);
             menu.Items.Add(muteItem);
+            menu.Items.Add(posMenu);
             menu.Items.Add(aboutItem);
             menu.Items.Add(new WpfSeparator());
             menu.Items.Add(dismissItem);
+
+            menu.Opened += (s, e) =>
+            {
+                string curH = UserSettingsManager.Current.OverlayHorizontal;
+                string curV = UserSettingsManager.Current.OverlayVertical;
+                foreach (var (mi, kind, val) in posItems)
+                {
+                    mi.IsChecked = kind == "h"
+                        ? val.Equals(curH, StringComparison.OrdinalIgnoreCase)
+                        : val.Equals(curV, StringComparison.OrdinalIgnoreCase);
+                }
+            };
 
             HudCard.ContextMenu = menu;
         }
@@ -141,28 +181,37 @@ namespace MicDog.UI.Overlay
             UpdateLayout();
             var workArea = SystemParameters.WorkArea;
             double hudW = ActualWidth > 0 ? ActualWidth : 280;
-            double hudH = ActualHeight > 0 ? ActualHeight : 54;
+            double hudH = ActualHeight > 0 ? ActualHeight : 68;
 
             string horiz = UserSettingsManager.Current.OverlayHorizontal;
             string vert = UserSettingsManager.Current.OverlayVertical;
 
+            // HudCard has Margin="16" for shadow bleed; edge offsets compensate so visible pill sits ~14px from screen/taskbar
             double targetLeft = horiz.ToLowerInvariant() switch
             {
-                "left" => workArea.Left + 14,
+                "left" => workArea.Left - 2,
                 "center" => workArea.Left + (workArea.Width - hudW) / 2.0,
-                _ => workArea.Right - hudW - 14
+                _ => workArea.Right - hudW + 2
             };
 
             bool isTop = vert.Equals("Top", StringComparison.OrdinalIgnoreCase);
-            double targetTop = isTop ? workArea.Top + 12 : workArea.Bottom - hudH - 12;
+            double targetTop = isTop ? workArea.Top - 4 : workArea.Bottom - hudH + 4;
 
-            targetTop = AvoidFloatingWindowCollisions(targetLeft, targetTop, hudW, hudH, workArea, isTop);
+            // If a floating widget (e.g. Handy/AIMP) occupies the target anchor, step cleanly by ~0.75 inch (72 DIPs)
+            if (HasFloatingWindowCollision(targetLeft, targetTop, hudW, hudH, workArea))
+            {
+                double stepped = isTop ? targetTop + 72 : targetTop - 72;
+                if (stepped >= workArea.Top - 4 && stepped + hudH <= workArea.Bottom + 4)
+                {
+                    targetTop = stepped;
+                }
+            }
 
             Left = targetLeft;
             Top = targetTop;
         }
 
-        private double AvoidFloatingWindowCollisions(double leftDip, double topDip, double widthDip, double heightDip, Rect workArea, bool isTop)
+        private bool HasFloatingWindowCollision(double leftDip, double topDip, double widthDip, double heightDip, Rect workArea)
         {
             try
             {
@@ -171,28 +220,27 @@ namespace MicDog.UI.Overlay
                 double dpiY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
 
                 IntPtr selfHwnd = new WindowInteropHelper(this).Handle;
-                int x1 = (int)(leftDip * dpiX);
-                int y1 = (int)(topDip * dpiY);
-                int wPx = (int)(widthDip * dpiX);
-                int hPx = (int)(heightDip * dpiY);
-                int workTopPx = (int)(workArea.Top * dpiY);
-                int workBottomPx = (int)(workArea.Bottom * dpiY);
+                int x1 = (int)((leftDip + 16) * dpiX);
+                int y1 = (int)((topDip + 16) * dpiY);
+                int x2 = (int)((leftDip + widthDip - 16) * dpiX);
+                int y2 = (int)((topDip + heightDip - 16) * dpiY);
                 int workWPx = (int)(workArea.Width * dpiX);
                 int workHPx = (int)(workArea.Height * dpiY);
-                int gapPx = (int)(10 * dpiY);
 
-                var floatingRects = new List<RECT>();
+                bool collision = false;
                 var classSb = new System.Text.StringBuilder(64);
 
                 EnumWindows((hWnd, _) =>
                 {
                     if (hWnd == selfHwnd || !IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
-                    if (!GetWindowRect(hWnd, out RECT r)) return true;
+                    if (DwmGetWindowAttribute(hWnd, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out RECT r, Marshal.SizeOf<RECT>()) != 0)
+                    {
+                        if (!GetWindowRect(hWnd, out r)) return true;
+                    }
 
                     int rw = r.Right - r.Left;
                     int rh = r.Bottom - r.Top;
                     if (rw <= 20 || rh <= 20) return true;
-                    // Ignore full/large background windows so editors/browsers don't push the HUD
                     if (rw > workWPx * 0.60 || rh > workHPx * 0.35) return true;
 
                     classSb.Clear();
@@ -203,51 +251,20 @@ namespace MicDog.UI.Overlay
                     }
 
                     bool isTopmost = (GetWindowLong(hWnd, GWL_EXSTYLE) & 0x00000008 /* WS_EX_TOPMOST */) != 0;
-                    if (isTopmost || (rw <= workWPx * 0.45 && rh <= workHPx * 0.25))
+                    if ((isTopmost || (rw <= workWPx * 0.45 && rh <= workHPx * 0.25)) &&
+                        x1 < r.Right && x2 > r.Left && y1 < r.Bottom && y2 > r.Top)
                     {
-                        floatingRects.Add(r);
+                        collision = true;
+                        return false;
                     }
                     return true;
                 }, IntPtr.Zero);
 
-                for (int pass = 0; pass < 3; pass++)
-                {
-                    bool moved = false;
-                    int y2 = y1 + hPx;
-                    int x2 = x1 + wPx;
-
-                    foreach (var r in floatingRects)
-                    {
-                        bool overlaps = x1 < r.Right && x2 > r.Left && y1 < r.Bottom && y2 > r.Top;
-                        if (!overlaps) continue;
-
-                        if (isTop)
-                        {
-                            int candidate = r.Bottom + gapPx;
-                            if (candidate + hPx <= workBottomPx && candidate != y1)
-                            {
-                                y1 = candidate;
-                                moved = true;
-                            }
-                        }
-                        else
-                        {
-                            int candidate = r.Top - hPx - gapPx;
-                            if (candidate >= workTopPx && candidate != y1)
-                            {
-                                y1 = candidate;
-                                moved = true;
-                            }
-                        }
-                    }
-                    if (!moved) break;
-                }
-
-                return y1 / dpiY;
+                return collision;
             }
             catch
             {
-                return topDip;
+                return false;
             }
         }
 
@@ -335,6 +352,7 @@ namespace MicDog.UI.Overlay
 
                 TxtAppName.Text = "Microphone Muted";
                 TxtStatus.Text = "Hardware capture blocked";
+                HudCard.ToolTip = "Microphone Muted — Click to view Dashboard";
                 BtnMuteAction.Content = "🎙️";
                 BtnMuteAction.ToolTip = "Click to Unmute";
 
@@ -390,11 +408,15 @@ namespace MicDog.UI.Overlay
                 {
                     TxtAppName.Text = "Microphone Live";
                     TxtStatus.Text = !string.IsNullOrWhiteSpace(_currentMicDevice) ? _currentMicDevice : "Audio capture active";
+                    HudCard.ToolTip = "Audio capture active — Click to view Dashboard";
                 }
                 else if (_currentApps.Count == 1)
                 {
-                    TxtAppName.Text = _currentApps[0].FriendlyName;
+                    var app = _currentApps[0];
+                    TxtAppName.Text = app.FriendlyName;
                     TxtStatus.Text = _currentMicDevice;
+                    string pathLine = string.IsNullOrWhiteSpace(app.ExecutablePath) ? string.Empty : $"\n{app.ExecutablePath}";
+                    HudCard.ToolTip = $"{app.FriendlyName} (PID: {app.ProcessId}){pathLine}\nUsing: {_currentMicDevice}";
                 }
                 else if (_currentApps.Count == 2)
                 {

@@ -108,6 +108,7 @@ namespace MicDog
             // Wire HUD Actions
             _hudWindow.MuteToggleRequested += OnToggleMute;
             _hudWindow.OpenDashboardRequested += ShowDashboard;
+            _hudWindow.OverlaySettingsChanged += OnSettingsChanged;
 
             // Wire Audio Monitor
             _captureMonitor.StateChanged += OnCaptureStateChanged;

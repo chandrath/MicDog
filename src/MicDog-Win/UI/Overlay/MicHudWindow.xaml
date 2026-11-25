@@ -73,7 +73,7 @@
     <Border x:Name="HudCard"
             CornerRadius="19"
             Padding="12,7"
-            Margin="8"
+            Margin="16"
             MinWidth="260"
             MaxWidth="390"
             Cursor="Hand"
@@ -95,9 +95,9 @@
             <TranslateTransform Y="0"/>
         </Border.RenderTransform>
 
-        <!-- Soft Ambient Drop Shadow -->
+        <!-- Soft Ambient Drop Shadow (fits cleanly inside Margin="16" with zero clipping) -->
         <Border.Effect>
-            <DropShadowEffect BlurRadius="22" ShadowDepth="3" Direction="270" Color="#000000" Opacity="0.45"/>
+            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Color="#000000" Opacity="0.32"/>
         </Border.Effect>
 
         <Grid VerticalAlignment="Center">
