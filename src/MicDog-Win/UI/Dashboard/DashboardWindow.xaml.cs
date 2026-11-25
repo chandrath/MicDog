@@ -750,7 +750,19 @@ namespace MicDog.UI.Dashboard
 
             UserSettingsManager.Save();
             SettingsChanged?.Invoke();
-            WpfMessageBox.Show("Settings saved and applied successfully.", AppConfig.DisplayName, MessageBoxButton.OK, MessageBoxImage.Information);
+            ShowSavedStatusBadge();
+        }
+
+        private int _saveToastVersion;
+        private async void ShowSavedStatusBadge()
+        {
+            int ver = ++_saveToastVersion;
+            TxtSaveStatus.Visibility = Visibility.Visible;
+            await System.Threading.Tasks.Task.Delay(2000);
+            if (_saveToastVersion == ver)
+            {
+                TxtSaveStatus.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void OnOverlayStyleClicked(object sender, RoutedEventArgs e)
@@ -916,11 +928,6 @@ namespace MicDog.UI.Dashboard
             catch { }
         }
         private void OnCloseClicked(object sender, RoutedEventArgs e) => Hide();
-
-        private void OnOpenConfigFileClicked(object sender, RoutedEventArgs e)
-        {
-            try { Process.Start(new ProcessStartInfo { FileName = UserSettingsManager.GetConfigFilePath(), UseShellExecute = true }); } catch { }
-        }
 
         private void OnOpenConfigFolderClicked(object sender, RoutedEventArgs e)
         {
