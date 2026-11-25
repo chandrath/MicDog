@@ -53,8 +53,7 @@ ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 
-; Safety & Lifecycle: Mutex and Process detection
-AppMutex=Global\{#AppName}_{#AppId}
+; Safety & Lifecycle: Process detection (handled with auto-close prompts in PrepareToInstall / InitializeUninstall)
 CloseApplications=yes
 CloseApplicationsFilter=*.exe
 RestartApplications=no
@@ -291,9 +290,24 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
 begin
   Result := '';
   TaskKillStreamDeckPlugin();
+
+  if IsProcessRunning('{#AppName}.exe') then
+  begin
+    if MsgBox('{#DisplayName} is currently running. It must be closed to install / update the files. Close it automatically?', mbConfirmation, MB_YESNO) = IDYES then
+    begin
+      Exec('taskkill.exe', '/F /IM {#AppName}.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    end
+    else
+    begin
+      Result := 'Installation cannot continue while {#DisplayName} is running. Please close it and run Setup again.';
+      Exit;
+    end;
+  end;
 
   if WizardIsComponentSelected('streamdeck') and IsProcessRunning('StreamDeck.exe') then
   begin
@@ -315,7 +329,6 @@ function InitializeUninstall(): Boolean;
 var
   PluginDir: String;
   ResultCode: Integer;
-  appDataFolder: String;
 begin
   Result := True;
   PluginDir := ExpandConstant('{userappdata}\Elgato\StreamDeck\Plugins\com.appsphinx.micdog.sdPlugin');

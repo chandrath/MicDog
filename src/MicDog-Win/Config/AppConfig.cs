@@ -41,7 +41,7 @@ namespace MicDog.Config
         public string Theme { get; set; } = "System";
         public string OverlayMode { get; set; } = "Persistent";
         public string OverlayStyle { get; set; } = "Detailed";
-        public string OverlayHorizontal { get; set; } = "Right";
+        public string OverlayHorizontal { get; set; } = "Center";
         public string OverlayVertical { get; set; } = "Bottom";
         public bool EnableOverlay { get; set; } = true;
         public int OverlayDisplayDurationMs { get; set; } = 4000;
