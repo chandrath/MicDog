@@ -38,6 +38,9 @@ namespace MicDog.UI.Overlay
         [DllImport("user32.dll")]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
         [DllImport("user32.dll")]
@@ -157,7 +160,7 @@ namespace MicDog.UI.Overlay
             var aboutItem = new WpfMenuItem { Header = "ℹ About MicDog" };
             aboutItem.Click += (s, e) => OnAboutClicked();
 
-            var dashboardItem = new WpfMenuItem { Header = "📊 Open Dashboard" };
+            var dashboardItem = new WpfMenuItem { Header = "⚙ Open Dashboard" };
             dashboardItem.Click += (s, e) => OpenDashboardRequested?.Invoke();
 
             var dismissItem = new WpfMenuItem { Header = "✕ Dismiss Overlay" };
@@ -200,6 +203,27 @@ namespace MicDog.UI.Overlay
                     mi.IsChecked = kind == "h"
                         ? val.Equals(curH, StringComparison.OrdinalIgnoreCase)
                         : val.Equals(curV, StringComparison.OrdinalIgnoreCase);
+                }
+            };
+
+            menu.Closed += (s, e) =>
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+                }
+            };
+
+            HudCard.PreviewMouseRightButtonDown += (s, e) =>
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, (exStyle | WS_EX_TOOLWINDOW) & ~WS_EX_NOACTIVATE);
+                    SetForegroundWindow(hwnd);
                 }
             };
 
@@ -410,7 +434,7 @@ namespace MicDog.UI.Overlay
 
                 if (string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase))
                 {
-                    int sec = Math.Clamp(s.OverlayAutoHideSeconds, 1, 60);
+                    int sec = Math.Max(1, s.OverlayAutoHideSeconds);
                     _dismissTimer.Interval = TimeSpan.FromSeconds(sec);
                     _dismissTimer.Start();
                 }

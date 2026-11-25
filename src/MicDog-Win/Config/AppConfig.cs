@@ -52,6 +52,8 @@ namespace MicDog.Config
         public int OverlayAutoHideSeconds { get; set; } = 4;
         public bool LeftClickOverlayOpensDashboard { get; set; } = true;
         public bool EnableAudioFeedback { get; set; } = true;
+        public bool EnableMuteSound { get; set; } = true;
+        public bool EnableUnmuteSound { get; set; } = true;
         public string MuteHotkey { get; set; } = "Ctrl+Alt+M";
         public bool RunAtStartup { get; set; } = false;
         public bool AutoMuteOnIdle { get; set; } = false;

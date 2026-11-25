@@ -140,7 +140,17 @@
 
                 <!-- Quick Action Buttons -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="🔇 Toggle Mute" Click="OnToggleMuteClicked" Padding="12,6" FontWeight="SemiBold"/>
+                    <Button x:Name="BtnHeaderMute" Click="OnToggleMuteClicked" Padding="14,7" FontWeight="SemiBold" ToolTip="Toggle global microphone mute">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Viewbox Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path x:Name="HeaderMuteMicPath" Fill="#10B981" Data="M12,14 A3,3 0 0,0 15,11 V5 A3,3 0 0,0 9,5 V11 A3,3 0 0,0 12,14 Z M17,11 A5,5 0 0,1 7,11 H5 A7,7 0 0,0 11,17.92 V21 H13 V17.92 A7,7 0 0,0 19,11 H17 Z"/>
+                                    <Line x:Name="HeaderMuteMicSlash" X1="4" Y1="4" X2="20" Y2="20" Stroke="#EF4444" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock x:Name="TxtHeaderMute" Text="Mic Live" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -297,8 +307,8 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Auto-Hide Delay:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <TextBox x:Name="TxtOverlayAutoHideSec" Width="56" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" FontWeight="Medium"/>
-                                    <TextBlock Text="seconds (1–60)" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0"/>
+                                    <TextBox x:Name="TxtOverlayAutoHideSec" Width="70" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" FontWeight="Medium"/>
+                                    <TextBlock Text="seconds" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0"/>
                                 </StackPanel>
                             </Grid>
                             <Grid Margin="0,6,0,4">
@@ -334,7 +344,8 @@
                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Mute &amp; Hotkeys" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
-                            <CheckBox x:Name="ChkEnableAudioFeedback" Content="Play soft earcon audio chime when muting or unmuting"/>
+                            <CheckBox x:Name="ChkEnableMuteSound" Content="Play audio chime when muting microphone"/>
+                            <CheckBox x:Name="ChkEnableUnmuteSound" Content="Play audio chime when unmuting microphone"/>
                             <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="150"/>

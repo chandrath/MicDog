@@ -681,7 +681,8 @@ namespace MicDog.UI.Dashboard
 
             var s = UserSettingsManager.Current;
             ChkRunAtStartup.IsChecked = s.RunAtStartup;
-            ChkEnableAudioFeedback.IsChecked = s.EnableAudioFeedback;
+            ChkEnableMuteSound.IsChecked = s.EnableAudioFeedback && s.EnableMuteSound;
+            ChkEnableUnmuteSound.IsChecked = s.EnableAudioFeedback && s.EnableUnmuteSound;
             _recordedHotkey = s.MuteHotkey;
             TxtHotkeyDisplay.Text = string.IsNullOrWhiteSpace(_recordedHotkey) ? "None (Click to set)" : _recordedHotkey;
             _overlayStyle = string.IsNullOrWhiteSpace(s.OverlayStyle) ? AppConfig.Defaults.OverlayStyle : s.OverlayStyle;
@@ -696,7 +697,7 @@ namespace MicDog.UI.Dashboard
             SelectComboBoxTag(CmbRuleMuted, s.OverlayMutedRule);
             SelectComboBoxTag(CmbRuleReady, s.OverlayReadyRule);
             SelectComboBoxTag(CmbRuleNoDevice, s.OverlayNoDeviceRule);
-            TxtOverlayAutoHideSec.Text = Math.Clamp(s.OverlayAutoHideSeconds, 1, 60).ToString();
+            TxtOverlayAutoHideSec.Text = Math.Max(1, s.OverlayAutoHideSeconds).ToString();
             ChkLeftClickOpensDashboard.IsChecked = s.LeftClickOverlayOpensDashboard;
 
             SelectComboBoxTag(CmbTheme, s.Theme);
@@ -722,10 +723,10 @@ namespace MicDog.UI.Dashboard
             if (CmbRuleReady.SelectedItem is ComboBoxItem r3 && r3.Tag is string readyRule) s.OverlayReadyRule = readyRule;
             if (CmbRuleNoDevice.SelectedItem is ComboBoxItem r4 && r4.Tag is string noDevRule) s.OverlayNoDeviceRule = noDevRule;
 
-            if (int.TryParse(TxtOverlayAutoHideSec.Text, out int sec))
+            if (int.TryParse(TxtOverlayAutoHideSec.Text, out int sec) && sec >= 1)
             {
-                s.OverlayAutoHideSeconds = Math.Clamp(sec, 1, 60);
-                s.OverlayDisplayDurationMs = s.OverlayAutoHideSeconds * 1000;
+                s.OverlayAutoHideSeconds = sec;
+                s.OverlayDisplayDurationMs = sec * 1000;
             }
 
             bool allOff = s.OverlayRecordingRule == "Off" && s.OverlayMutedRule == "Off" &&
@@ -735,7 +736,9 @@ namespace MicDog.UI.Dashboard
             else if (s.OverlayMode == "Disabled") s.OverlayMode = "Persistent";
             s.RunAtStartup = ChkRunAtStartup.IsChecked == true;
             s.LeftClickOverlayOpensDashboard = ChkLeftClickOpensDashboard.IsChecked == true;
-            s.EnableAudioFeedback = ChkEnableAudioFeedback.IsChecked == true;
+            s.EnableMuteSound = ChkEnableMuteSound.IsChecked == true;
+            s.EnableUnmuteSound = ChkEnableUnmuteSound.IsChecked == true;
+            s.EnableAudioFeedback = s.EnableMuteSound || s.EnableUnmuteSound;
             s.MuteHotkey = _recordedHotkey;
             s.OverlayStyle = _overlayStyle;
             s.OverlayHorizontal = _overlayHorizontal;
@@ -871,6 +874,35 @@ namespace MicDog.UI.Dashboard
             }
 
             base.OnPreviewKeyDown(e);
+        }
+
+        public void UpdateMuteState(bool isMuted)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (isMuted)
+                {
+                    var red = new SolidColorBrush(WpfColor.FromRgb(239, 68, 68));
+                    BtnHeaderMute.Background = new SolidColorBrush(WpfColor.FromArgb(35, 239, 68, 68));
+                    BtnHeaderMute.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(160, 239, 68, 68));
+                    BtnHeaderMute.Foreground = red;
+                    HeaderMuteMicPath.Fill = red;
+                    HeaderMuteMicSlash.Visibility = Visibility.Visible;
+                    TxtHeaderMute.Text = "Mic Muted";
+                    BtnHeaderMute.ToolTip = "Microphone is muted — Click to unmute";
+                }
+                else
+                {
+                    var green = new SolidColorBrush(WpfColor.FromRgb(16, 185, 129));
+                    BtnHeaderMute.Background = new SolidColorBrush(WpfColor.FromArgb(30, 16, 185, 129));
+                    BtnHeaderMute.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(140, 16, 185, 129));
+                    BtnHeaderMute.Foreground = green;
+                    HeaderMuteMicPath.Fill = green;
+                    HeaderMuteMicSlash.Visibility = Visibility.Collapsed;
+                    TxtHeaderMute.Text = "Mic Live";
+                    BtnHeaderMute.ToolTip = "Microphone is live — Click to mute";
+                }
+            });
         }
 
         private void OnToggleMuteClicked(object sender, RoutedEventArgs e) => MuteToggleRequested?.Invoke();

@@ -30,6 +30,8 @@ namespace MicDog.Core.Storage
         public int OverlayAutoHideSeconds { get; set; } = AppConfig.Defaults.OverlayAutoHideSeconds;
         public bool LeftClickOverlayOpensDashboard { get; set; } = AppConfig.Defaults.LeftClickOverlayOpensDashboard;
         public bool EnableAudioFeedback { get; set; } = AppConfig.Defaults.EnableAudioFeedback;
+        public bool EnableMuteSound { get; set; } = AppConfig.Defaults.EnableMuteSound;
+        public bool EnableUnmuteSound { get; set; } = AppConfig.Defaults.EnableUnmuteSound;
         public string MuteHotkey { get; set; } = AppConfig.Defaults.MuteHotkey;
         public bool RunAtStartup { get; set; } = AppConfig.Defaults.RunAtStartup;
         public bool AutoMuteOnIdle { get; set; } = AppConfig.Defaults.AutoMuteOnIdle;

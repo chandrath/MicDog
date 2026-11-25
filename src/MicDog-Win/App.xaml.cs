@@ -143,8 +143,8 @@ namespace MicDog
 
             if (UserSettingsManager.Current.EnableAudioFeedback)
             {
-                if (isMuted) EarconPlayer.PlayMuted();
-                else EarconPlayer.PlayUnmuted();
+                if (isMuted && UserSettingsManager.Current.EnableMuteSound) EarconPlayer.PlayMuted();
+                else if (!isMuted && UserSettingsManager.Current.EnableUnmuteSound) EarconPlayer.PlayUnmuted();
             }
 
             SyncState(forceOverlay: true);
@@ -189,7 +189,7 @@ namespace MicDog
                 if (UserSettingsManager.Current.AutoMuteOnIdle && _audioMuter != null && !_audioMuter.IsMuted())
                 {
                     _audioMuter.SetMute(true);
-                    if (UserSettingsManager.Current.EnableAudioFeedback) EarconPlayer.PlayMuted();
+                    if (UserSettingsManager.Current.EnableAudioFeedback && UserSettingsManager.Current.EnableMuteSound) EarconPlayer.PlayMuted();
                     SyncState();
 
                     var topApp = new AppProcessDetails { FriendlyName = AppConfig.DisplayName };
@@ -210,6 +210,7 @@ namespace MicDog
 
             _trayManager.UpdateState(isRecording, isMuted, micCount, activeApp);
             _hudWindow?.UpdateOverlayState(_captureMonitor.CurrentActiveApplications, micDevice, isMuted, micCount, forceOverlay);
+            _dashboardWindow?.UpdateMuteState(isMuted);
 
             IpcService.BroadcastState(new MicDogStateSnapshot
             {
@@ -273,6 +274,7 @@ namespace MicDog
                 _dashboardWindow.MuteToggleRequested += OnToggleMute;
             }
             _dashboardWindow.SelectDevicesTab();
+            _dashboardWindow.UpdateMuteState(_audioMuter?.IsMuted() ?? false);
             if (_captureMonitor != null)
             {
                 _dashboardWindow.UpdateActiveSessions(_captureMonitor.CurrentActiveApplications, _captureMonitor.CurrentMicrophoneDevice);
