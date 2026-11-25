@@ -72,6 +72,7 @@ namespace MicDog.Core.Audio
                 int activeDeviceCount = devices.Count;
                 foreach (var device in devices)
                 {
+                    using (device)
                     try
                     {
                         var sessionManager = device.AudioSessionManager;
@@ -81,7 +82,7 @@ namespace MicDog.Core.Audio
                         var sessions = sessionManager.Sessions;
                         for (int i = 0; i < sessions.Count; i++)
                         {
-                            var session = sessions[i];
+                            using var session = sessions[i];
                             if (session.State == AudioSessionState.AudioSessionStateActive)
                             {
                                 int pid = (int)session.GetProcessID;

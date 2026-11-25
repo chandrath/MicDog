@@ -16,7 +16,12 @@
     <Product>MicDog</Product>
     <Authors>Shree</Authors>
     <ApplicationIcon>Assets\Icons\app.ico</ApplicationIcon>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\Icons\app.ico" />

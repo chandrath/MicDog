@@ -260,9 +260,29 @@ namespace MicDog.Core.Audio
 
             if (shouldCache)
             {
+                if (_cache.Count > 40)
+                {
+                    PruneDeadProcesses();
+                }
                 _cache[processId] = details;
             }
             return details;
+        }
+
+        private static void PruneDeadProcesses()
+        {
+            foreach (var pid in _cache.Keys)
+            {
+                try
+                {
+                    using var p = Process.GetProcessById(pid);
+                    if (p.HasExited) _cache.TryRemove(pid, out _);
+                }
+                catch
+                {
+                    _cache.TryRemove(pid, out _);
+                }
+            }
         }
 
         private static string QueryProcessPath(int pid)

@@ -28,6 +28,7 @@ public static class Program
     private static bool _blinkPhase;
     private static string? _cachedExePath;
     private static readonly GlobalAudioMuter _fallbackMuter = new();
+    private static MMDeviceEnumerator? _fallbackEnumerator;
 
     public static async Task Main(string[] args)
     {
@@ -363,6 +364,11 @@ public static class Program
                 {
                     PollCoreAudioState();
                 }
+                else if (_fallbackEnumerator != null)
+                {
+                    _fallbackEnumerator.Dispose();
+                    _fallbackEnumerator = null;
+                }
                 await Task.Delay(800, ct);
             }
             catch (OperationCanceledException) { break; }
@@ -374,8 +380,8 @@ public static class Program
     {
         try
         {
-            using var enumerator = new MMDeviceEnumerator();
-            var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
+            _fallbackEnumerator ??= new MMDeviceEnumerator();
+            var devices = _fallbackEnumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
             int micCount = devices.Count;
             bool isMuted = micCount > 0 && _fallbackMuter.IsMuted();
             bool isInUse = false;
@@ -384,6 +390,7 @@ public static class Program
             {
                 foreach (var device in devices)
                 {
+                    using (device)
                     try
                     {
                         var sessionMgr = device.AudioSessionManager;
@@ -392,15 +399,13 @@ public static class Program
                         var sessions = sessionMgr.Sessions;
                         for (int i = 0; i < sessions.Count; i++)
                         {
-                            var s = sessions[i];
-                            if (s.State == AudioSessionState.AudioSessionStateActive && s.GetProcessID > 0)
+                            using var s = sessions[i];
+                            if (!isInUse && s.State == AudioSessionState.AudioSessionStateActive && s.GetProcessID > 0)
                             {
                                 if (IsSoundSettingsHost((int)s.GetProcessID)) continue;
                                 isInUse = true;
-                                break;
                             }
                         }
-                        if (isInUse) break;
                     }
                     catch { }
                 }
