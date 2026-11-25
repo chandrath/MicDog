@@ -692,26 +692,49 @@ namespace MicDog.UI.Dashboard
             ChkAutoMuteOnIdle.IsChecked = s.AutoMuteOnIdle;
             TxtIdleTimeout.Text = s.AutoMuteIdleTimeoutMinutes.ToString();
 
-            foreach (ComboBoxItem item in CmbOverlayMode.Items)
-            {
-                if (string.Equals(item.Tag?.ToString(), s.OverlayMode, StringComparison.OrdinalIgnoreCase)) item.IsSelected = true;
-            }
+            SelectComboBoxTag(CmbRuleRecording, s.OverlayRecordingRule);
+            SelectComboBoxTag(CmbRuleMuted, s.OverlayMutedRule);
+            SelectComboBoxTag(CmbRuleReady, s.OverlayReadyRule);
+            SelectComboBoxTag(CmbRuleNoDevice, s.OverlayNoDeviceRule);
+            TxtOverlayAutoHideSec.Text = Math.Clamp(s.OverlayAutoHideSeconds, 1, 60).ToString();
+            ChkLeftClickOpensDashboard.IsChecked = s.LeftClickOverlayOpensDashboard;
 
-            foreach (ComboBoxItem item in CmbTheme.Items)
+            SelectComboBoxTag(CmbTheme, s.Theme);
+        }
+
+        private static void SelectComboBoxTag(System.Windows.Controls.ComboBox combo, string? tagValue)
+        {
+            foreach (ComboBoxItem item in combo.Items)
             {
-                if (string.Equals(item.Tag?.ToString(), s.Theme, StringComparison.OrdinalIgnoreCase)) item.IsSelected = true;
+                if (string.Equals(item.Tag?.ToString(), tagValue, StringComparison.OrdinalIgnoreCase))
+                {
+                    item.IsSelected = true;
+                    break;
+                }
             }
         }
 
         private void OnSaveClicked(object sender, RoutedEventArgs e)
         {
             var s = UserSettingsManager.Current;
-            if (CmbOverlayMode.SelectedItem is ComboBoxItem o && o.Tag is string om)
+            if (CmbRuleRecording.SelectedItem is ComboBoxItem r1 && r1.Tag is string recRule) s.OverlayRecordingRule = recRule;
+            if (CmbRuleMuted.SelectedItem is ComboBoxItem r2 && r2.Tag is string muteRule) s.OverlayMutedRule = muteRule;
+            if (CmbRuleReady.SelectedItem is ComboBoxItem r3 && r3.Tag is string readyRule) s.OverlayReadyRule = readyRule;
+            if (CmbRuleNoDevice.SelectedItem is ComboBoxItem r4 && r4.Tag is string noDevRule) s.OverlayNoDeviceRule = noDevRule;
+
+            if (int.TryParse(TxtOverlayAutoHideSec.Text, out int sec))
             {
-                s.OverlayMode = om;
-                s.EnableOverlay = om != "Disabled";
+                s.OverlayAutoHideSeconds = Math.Clamp(sec, 1, 60);
+                s.OverlayDisplayDurationMs = s.OverlayAutoHideSeconds * 1000;
             }
+
+            bool allOff = s.OverlayRecordingRule == "Off" && s.OverlayMutedRule == "Off" &&
+                          s.OverlayReadyRule == "Off" && s.OverlayNoDeviceRule == "Off";
+            s.EnableOverlay = !allOff;
+            if (allOff) s.OverlayMode = "Disabled";
+            else if (s.OverlayMode == "Disabled") s.OverlayMode = "Persistent";
             s.RunAtStartup = ChkRunAtStartup.IsChecked == true;
+            s.LeftClickOverlayOpensDashboard = ChkLeftClickOpensDashboard.IsChecked == true;
             s.EnableAudioFeedback = ChkEnableAudioFeedback.IsChecked == true;
             s.MuteHotkey = _recordedHotkey;
             s.OverlayStyle = _overlayStyle;

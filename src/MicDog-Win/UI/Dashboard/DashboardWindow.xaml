@@ -218,25 +218,92 @@
             <!-- VIEW 3: SETTINGS & TOOLS -->
             <ScrollViewer x:Name="ViewSettings" VerticalScrollBarVisibility="Auto" CanContentScroll="False" Visibility="Collapsed">
                 <StackPanel Margin="0,0,6,0">
+                    <!-- General & Appearance Card -->
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="General &amp; Appearance" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkRunAtStartup" Content="Start MicDog automatically when Windows starts"/>
+                            <Grid Margin="0,6,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Theme Palette:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbTheme" Grid.Column="1" Width="150" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Light" Tag="Light"/>
+                                    <ComboBoxItem Content="Dark" Tag="Dark"/>
+                                    <ComboBoxItem Content="System (Auto)" Tag="System"/>
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Screen Overlay Card -->
                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Screen Overlay &amp; Alerts" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
-                            <Grid Margin="0,4,0,8">
+                            <Grid Margin="0,2,0,4">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="150"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Overlay Mode:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <ComboBox x:Name="CmbOverlayMode" Grid.Column="1" Width="240" HorizontalAlignment="Left">
-                                    <ComboBoxItem Content="Stay Visible While Recording" Tag="Persistent" IsSelected="True"/>
-                                    <ComboBoxItem Content="Auto-Dismiss (3s Notification)" Tag="AutoDismiss"/>
-                                    <ComboBoxItem Content="Disabled (Tray Only)" Tag="Disabled"/>
+                                <TextBlock Text="When Recording:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbRuleRecording" Grid.Column="1" Width="210" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Always Show" Tag="Always"/>
+                                    <ComboBoxItem Content="Auto-Hide" Tag="AutoHide"/>
+                                    <ComboBoxItem Content="Off (Hidden)" Tag="Off"/>
                                 </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="When Muted:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbRuleMuted" Grid.Column="1" Width="210" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Always Show" Tag="Always"/>
+                                    <ComboBoxItem Content="Auto-Hide" Tag="AutoHide"/>
+                                    <ComboBoxItem Content="Off (Hidden)" Tag="Off"/>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="When Ready (Live):" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbRuleReady" Grid.Column="1" Width="210" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Always Show" Tag="Always"/>
+                                    <ComboBoxItem Content="Auto-Hide" Tag="AutoHide"/>
+                                    <ComboBoxItem Content="Off (Hidden)" Tag="Off"/>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="When No Device:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbRuleNoDevice" Grid.Column="1" Width="210" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Always Show" Tag="Always"/>
+                                    <ComboBoxItem Content="Auto-Hide" Tag="AutoHide"/>
+                                    <ComboBoxItem Content="Off (Hidden)" Tag="Off"/>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,4,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Auto-Hide Delay:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <TextBox x:Name="TxtOverlayAutoHideSec" Width="56" Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="8,5" FontWeight="Medium"/>
+                                    <TextBlock Text="seconds (1–60)" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0"/>
+                                </StackPanel>
                             </Grid>
                             <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="150"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Overlay Position:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -248,9 +315,9 @@
                                     <Button x:Name="BtnPosBottom" Content="Bottom" Tag="Bottom" Click="OnOverlayVerticalClicked" Padding="12,5"/>
                                 </StackPanel>
                             </Grid>
-                            <Grid Margin="0,6,0,4">
+                            <Grid Margin="0,6,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="150"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Overlay Style:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -259,19 +326,7 @@
                                     <Button x:Name="BtnStyleCompact" Content="Compact" Tag="Compact" Click="OnOverlayStyleClicked" Padding="12,5"/>
                                 </StackPanel>
                             </Grid>
-                            <CheckBox x:Name="ChkRunAtStartup" Content="Start MicDog automatically when Windows starts"/>
-                            <Grid Margin="0,6,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="130"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Theme Palette:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <ComboBox x:Name="CmbTheme" Grid.Column="1" Width="150" HorizontalAlignment="Left">
-                                    <ComboBoxItem Content="Light" Tag="Light"/>
-                                    <ComboBoxItem Content="Dark" Tag="Dark"/>
-                                    <ComboBoxItem Content="System (Auto)" Tag="System"/>
-                                </ComboBox>
-                            </Grid>
+                            <CheckBox x:Name="ChkLeftClickOpensDashboard" Content="Left-click on overlay opens Dashboard"/>
                         </StackPanel>
                     </Border>
 

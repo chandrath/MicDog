@@ -6,6 +6,14 @@ using MicDog.Config;
 
 namespace MicDog.Core.Storage
 {
+    public enum OverlayMicState
+    {
+        NoDevice,
+        Recording,
+        Muted,
+        Ready
+    }
+
     public class UserSettings
     {
         public string Theme { get; set; } = AppConfig.Defaults.Theme;
@@ -15,6 +23,12 @@ namespace MicDog.Core.Storage
         public string OverlayVertical { get; set; } = AppConfig.Defaults.OverlayVertical;
         public bool EnableOverlay { get; set; } = AppConfig.Defaults.EnableOverlay;
         public int OverlayDisplayDurationMs { get; set; } = AppConfig.Defaults.OverlayDisplayDurationMs;
+        public string OverlayRecordingRule { get; set; } = AppConfig.Defaults.OverlayRecordingRule;
+        public string OverlayMutedRule { get; set; } = AppConfig.Defaults.OverlayMutedRule;
+        public string OverlayReadyRule { get; set; } = AppConfig.Defaults.OverlayReadyRule;
+        public string OverlayNoDeviceRule { get; set; } = AppConfig.Defaults.OverlayNoDeviceRule;
+        public int OverlayAutoHideSeconds { get; set; } = AppConfig.Defaults.OverlayAutoHideSeconds;
+        public bool LeftClickOverlayOpensDashboard { get; set; } = AppConfig.Defaults.LeftClickOverlayOpensDashboard;
         public bool EnableAudioFeedback { get; set; } = AppConfig.Defaults.EnableAudioFeedback;
         public string MuteHotkey { get; set; } = AppConfig.Defaults.MuteHotkey;
         public bool RunAtStartup { get; set; } = AppConfig.Defaults.RunAtStartup;

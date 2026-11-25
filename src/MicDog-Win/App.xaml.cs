@@ -147,15 +147,7 @@ namespace MicDog
                 else EarconPlayer.PlayUnmuted();
             }
 
-            SyncState();
-
-            var currentApps = _captureMonitor?.CurrentActiveApplications ?? new List<AppProcessDetails>();
-            string micDevice = _captureMonitor?.CurrentMicrophoneDevice ?? "Microphone";
-
-            if (UserSettingsManager.Current.EnableOverlay && _hudWindow != null)
-            {
-                _hudWindow.ShowNotification(currentApps, micDevice, isMuted, UserSettingsManager.Current.OverlayMode, UserSettingsManager.Current.OverlayDisplayDurationMs);
-            }
+            SyncState(forceOverlay: true);
         }
 
         private void OnCaptureStateChanged(object? sender, CaptureStateEventArgs e)
@@ -187,16 +179,6 @@ namespace MicDog
 
                 _lastActivePids = currentPids;
                 _dashboardWindow?.UpdateActiveSessions(e.ActiveApplications, e.MicrophoneDeviceName);
-
-                if (e.IsInUse)
-                {
-                    bool isMuted = _audioMuter?.IsMuted() ?? false;
-                    _hudWindow?.ShowNotification(e.ActiveApplications, e.MicrophoneDeviceName, isMuted, UserSettingsManager.Current.OverlayMode, UserSettingsManager.Current.OverlayDisplayDurationMs);
-                }
-                else
-                {
-                    _hudWindow?.HideNotification();
-                }
             });
         }
 
@@ -216,7 +198,7 @@ namespace MicDog
             });
         }
 
-        private void SyncState()
+        private void SyncState(bool forceOverlay = false)
         {
             if (_audioMuter == null || _trayManager == null || _captureMonitor == null || _deviceManager == null) return;
 
@@ -227,6 +209,7 @@ namespace MicDog
             string micDevice = _captureMonitor.CurrentMicrophoneDevice ?? "Microphone";
 
             _trayManager.UpdateState(isRecording, isMuted, micCount, activeApp);
+            _hudWindow?.UpdateOverlayState(_captureMonitor.CurrentActiveApplications, micDevice, isMuted, micCount, forceOverlay);
 
             IpcService.BroadcastState(new MicDogStateSnapshot
             {
@@ -278,7 +261,7 @@ namespace MicDog
             _trayManager?.UpdateOverlaySubMenuChecks();
             _hudWindow?.RepositionIfVisible();
             _captureMonitor?.CheckCurrentState();
-            SyncState();
+            SyncState(forceOverlay: true);
         }
 
         private void ShowDashboard()

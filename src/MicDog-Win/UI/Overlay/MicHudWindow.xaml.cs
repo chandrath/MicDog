@@ -71,6 +71,8 @@ namespace MicDog.UI.Overlay
         private List<AppProcessDetails> _currentApps = new();
         private string _currentMicDevice = string.Empty;
         private bool _isCurrentlyMuted;
+        private OverlayMicState _currentState = OverlayMicState.Ready;
+        private OverlayMicState? _lastEvaluatedState;
         private bool _isDismissedByUser;
         private AboutWindow? _aboutWindow;
 
@@ -155,6 +157,9 @@ namespace MicDog.UI.Overlay
             var aboutItem = new WpfMenuItem { Header = "ℹ About MicDog" };
             aboutItem.Click += (s, e) => OnAboutClicked();
 
+            var dashboardItem = new WpfMenuItem { Header = "📊 Open Dashboard" };
+            dashboardItem.Click += (s, e) => OpenDashboardRequested?.Invoke();
+
             var dismissItem = new WpfMenuItem { Header = "✕ Dismiss Overlay" };
             dismissItem.Click += (s, e) => OnDismissClicked(s, e);
 
@@ -164,6 +169,7 @@ namespace MicDog.UI.Overlay
             menu.Items.Add(new WpfSeparator());
             menu.Items.Add(posMenu);
             menu.Items.Add(compactItem);
+            menu.Items.Add(dashboardItem);
             menu.Items.Add(aboutItem);
             menu.Items.Add(new WpfSeparator());
             menu.Items.Add(dismissItem);
@@ -325,12 +331,107 @@ namespace MicDog.UI.Overlay
             }
         }
 
-        public void ShowNotification(IReadOnlyList<AppProcessDetails> apps, string micDevice, bool isMuted, string overlayMode, int displayDurationMs = 2800)
+        public void UpdateOverlayState(IReadOnlyList<AppProcessDetails> apps, string micDevice, bool isMuted, int micCount, bool forceShow = false)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                var s = UserSettingsManager.Current;
+                if (!s.EnableOverlay || string.Equals(s.OverlayMode, "Disabled", StringComparison.OrdinalIgnoreCase))
+                {
+                    HideNotification();
+                    return;
+                }
+
+                OverlayMicState nextState = micCount <= 0
+                    ? OverlayMicState.NoDevice
+                    : (isMuted ? OverlayMicState.Muted : (apps.Count > 0 ? OverlayMicState.Recording : OverlayMicState.Ready));
+
+                bool isInitial = !_lastEvaluatedState.HasValue;
+                bool stateChanged = isInitial || _lastEvaluatedState!.Value != nextState;
+
+                if (stateChanged)
+                {
+                    _isDismissedByUser = false;
+                }
+
+                string rule = GetRuleForState(nextState, s);
+                _lastEvaluatedState = nextState;
+                _currentState = nextState;
+                _currentApps = nextState == OverlayMicState.Recording ? apps.ToList() : new List<AppProcessDetails>();
+                _currentMicDevice = micDevice;
+
+                if (string.Equals(rule, "Off", StringComparison.OrdinalIgnoreCase))
+                {
+                    _dismissTimer.Stop();
+                    if (IsVisible) _fadeOut?.Begin(HudCard);
+                    return;
+                }
+
+                if (_isDismissedByUser && !forceShow)
+                {
+                    return;
+                }
+
+                // Avoid popping up "Mic Ready" on initial app boot when set to AutoHide
+                if (isInitial && !forceShow && nextState == OverlayMicState.Ready && string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                if (!stateChanged && !forceShow)
+                {
+                    if (string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase) && !IsVisible)
+                    {
+                        return;
+                    }
+
+                    if (IsVisible)
+                    {
+                        BuildIconRail();
+                        UpdateVisualState(isMuted);
+                        PositionOverlay();
+                        return;
+                    }
+                }
+
+                _isDismissedByUser = false;
+                _dismissTimer.Stop();
+
+                bool wasVisible = IsVisible;
+                BuildIconRail();
+                UpdateVisualState(isMuted);
+                PositionOverlay();
+
+                if (!wasVisible)
+                {
+                    Show();
+                    _fadeIn?.Begin(HudCard);
+                }
+
+                if (string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase))
+                {
+                    int sec = Math.Clamp(s.OverlayAutoHideSeconds, 1, 60);
+                    _dismissTimer.Interval = TimeSpan.FromSeconds(sec);
+                    _dismissTimer.Start();
+                }
+            });
+        }
+
+        private static string GetRuleForState(OverlayMicState state, UserSettings s) => state switch
+        {
+            OverlayMicState.NoDevice => s.OverlayNoDeviceRule,
+            OverlayMicState.Recording => s.OverlayRecordingRule,
+            OverlayMicState.Muted => s.OverlayMutedRule,
+            _ => s.OverlayReadyRule
+        };
+
+        public void ShowNotification(IReadOnlyList<AppProcessDetails> apps, string micDevice, bool isMuted, string overlayMode, int displayDurationMs = 6000)
         {
             Dispatcher.Invoke(() =>
             {
                 if (overlayMode == "Disabled" || _isDismissedByUser) return;
 
+                _currentState = isMuted ? OverlayMicState.Muted : (apps.Count > 0 ? OverlayMicState.Recording : OverlayMicState.Ready);
                 _currentApps = apps.ToList();
                 _currentMicDevice = micDevice;
                 _dismissTimer.Stop();
@@ -415,13 +516,43 @@ namespace MicDog.UI.Overlay
             bool isLight = UserSettingsManager.Current.Theme.Equals("Light", StringComparison.OrdinalIgnoreCase) ||
                            (UserSettingsManager.Current.Theme.Equals("System", StringComparison.OrdinalIgnoreCase) && SystemThemeWatcher.IsSystemLightTheme());
 
-            if (isMuted)
+            if (_currentState == OverlayMicState.NoDevice)
+            {
+                StatusTallyPanel.Visibility = Visibility.Collapsed;
+                StatusMicIcon.Visibility = Visibility.Visible;
+                StatusMicPath.Fill = new SolidColorBrush(MediaColor.FromRgb(245, 158, 11));
+                StatusMicSlash.Visibility = Visibility.Collapsed;
+                StatusNoDeviceBadge.Visibility = Visibility.Visible;
+
+                TxtAppName.Text = "No Microphone";
+                TxtStatus.Text = "Disconnected or disabled";
+                HudCard.ToolTip = "No Microphone (Disconnected or disabled) — Click to view Dashboard";
+
+                if (isLight)
+                {
+                    CardBgBrush.Color = MediaColor.FromArgb(245, 255, 251, 235);
+                    HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(140, 245, 158, 11));
+                    TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(180, 83, 9));
+                    TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(146, 64, 14));
+                    BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                }
+                else
+                {
+                    CardBgBrush.Color = MediaColor.FromArgb(220, 26, 20, 12);
+                    HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(90, 245, 158, 11));
+                    TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(251, 191, 36));
+                    TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                    BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                }
+            }
+            else if (isMuted)
             {
                 StatusTallyPanel.Visibility = Visibility.Collapsed;
                 StatusMicIcon.Visibility = Visibility.Visible;
                 var redBrush = new SolidColorBrush(MediaColor.FromRgb(239, 68, 68));
                 StatusMicPath.Fill = redBrush;
                 StatusMicSlash.Visibility = Visibility.Visible;
+                StatusNoDeviceBadge.Visibility = Visibility.Collapsed;
 
                 TxtAppName.Text = "Mic Muted";
                 TxtStatus.Text = "Capture blocked";
@@ -460,6 +591,7 @@ namespace MicDog.UI.Overlay
                     var greenColor = isLight ? MediaColor.FromRgb(22, 163, 74) : MediaColor.FromRgb(34, 197, 94);
                     StatusMicPath.Fill = new SolidColorBrush(greenColor);
                     StatusMicSlash.Visibility = Visibility.Collapsed;
+                    StatusNoDeviceBadge.Visibility = Visibility.Collapsed;
                 }
 
                 if (isLight)
@@ -511,6 +643,9 @@ namespace MicDog.UI.Overlay
             if (e.OriginalSource is FrameworkElement fe && (fe == BtnDismiss || fe.Parent == BtnDismiss))
                 return;
 
+            if (!UserSettingsManager.Current.LeftClickOverlayOpensDashboard)
+                return;
+
             OpenDashboardRequested?.Invoke();
         }
 
@@ -518,7 +653,6 @@ namespace MicDog.UI.Overlay
         {
             Dispatcher.Invoke(() =>
             {
-                _isDismissedByUser = false;
                 _dismissTimer.Stop();
                 _fadeOut?.Begin(HudCard);
             });

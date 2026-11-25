@@ -44,7 +44,13 @@ namespace MicDog.Config
         public string OverlayHorizontal { get; set; } = "Right";
         public string OverlayVertical { get; set; } = "Bottom";
         public bool EnableOverlay { get; set; } = true;
-        public int OverlayDisplayDurationMs { get; set; } = 3500;
+        public int OverlayDisplayDurationMs { get; set; } = 4000;
+        public string OverlayRecordingRule { get; set; } = "Always";
+        public string OverlayMutedRule { get; set; } = "AutoHide";
+        public string OverlayReadyRule { get; set; } = "AutoHide";
+        public string OverlayNoDeviceRule { get; set; } = "AutoHide";
+        public int OverlayAutoHideSeconds { get; set; } = 4;
+        public bool LeftClickOverlayOpensDashboard { get; set; } = true;
         public bool EnableAudioFeedback { get; set; } = true;
         public string MuteHotkey { get; set; } = "Ctrl+Alt+M";
         public bool RunAtStartup { get; set; } = false;

@@ -44,7 +44,7 @@ namespace MicDog.Core.Audio
                 string defaultId = string.Empty;
                 try
                 {
-                    var def = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                    using var def = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
                     defaultId = def.ID;
                 }
                 catch { }
@@ -52,6 +52,7 @@ namespace MicDog.Core.Audio
                 var devices = _deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
                 foreach (var d in devices)
                 {
+                    using (d)
                     try
                     {
                         float peak = 0;

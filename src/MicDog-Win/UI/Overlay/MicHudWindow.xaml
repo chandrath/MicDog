@@ -124,11 +124,15 @@
                     </Grid>
                 </Grid>
 
-                <!-- Large 24x24 Vector Microphone SVG (Green = Ready, Red Slashed = Muted) -->
+                <!-- Large 24x24 Vector Microphone SVG (Green = Ready, Red Slashed = Muted, Amber ! = No Device) -->
                 <Viewbox x:Name="StatusMicIcon" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                     <Canvas Width="24" Height="24">
                         <Path x:Name="StatusMicPath" Fill="#EF4444" Data="M12,14 A3,3 0 0,0 15,11 V5 A3,3 0 0,0 9,5 V11 A3,3 0 0,0 12,14 Z M17,11 A5,5 0 0,1 7,11 H5 A7,7 0 0,0 11,17.92 V21 H13 V17.92 A7,7 0 0,0 19,11 H17 Z"/>
                         <Line x:Name="StatusMicSlash" X1="4" Y1="4" X2="20" Y2="20" Stroke="#EF4444" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Grid x:Name="StatusNoDeviceBadge" Width="11" Height="11" Canvas.Left="13" Canvas.Top="1" Visibility="Collapsed">
+                            <Ellipse Fill="#F59E0B" Stroke="#121420" StrokeThickness="1.2"/>
+                            <TextBlock Text="!" FontSize="8.5" FontWeight="Bold" Foreground="#111827" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-0.5,0,0"/>
+                        </Grid>
                     </Canvas>
                 </Viewbox>
             </Grid>
