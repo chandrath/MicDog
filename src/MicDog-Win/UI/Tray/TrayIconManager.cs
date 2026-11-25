@@ -67,6 +67,9 @@ namespace MicDog.UI.Tray
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
         private void ShowContextMenuAboveTaskbar()
         {
             var workingArea = Screen.PrimaryScreen?.WorkingArea ?? Screen.GetWorkingArea(Cursor.Position);
@@ -76,10 +79,22 @@ namespace MicDog.UI.Tray
             int x = Math.Max(workingArea.Left + 8, Math.Min(cursorPos.X - (prefSize.Width / 2), workingArea.Right - prefSize.Width - 8));
             int y = Math.Max(workingArea.Top + 8, workingArea.Bottom - prefSize.Height - 8);
 
-            // Standard Win32 foreground transfer so clicking outside or pressing Esc dismisses the menu
+            // Standard Win32 foreground transfer + Windows 11 rounded corners
+            ApplyRoundedCorners(_contextMenu.Handle);
             SetForegroundWindow(_contextMenu.Handle);
             _contextMenu.Show(x, y);
             SetForegroundWindow(_contextMenu.Handle);
+        }
+
+        internal static void ApplyRoundedCorners(IntPtr handle)
+        {
+            if (handle == IntPtr.Zero) return;
+            try
+            {
+                int pref = 2; // DWMWCP_ROUND
+                DwmSetWindowAttribute(handle, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, ref pref, sizeof(int));
+            }
+            catch { }
         }
 
         private ContextMenuStrip BuildContextMenu()
@@ -88,19 +103,26 @@ namespace MicDog.UI.Tray
             {
                 ShowImageMargin = false,
                 ShowCheckMargin = false,
+                Padding = new Padding(4, 5, 4, 5),
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Regular)
             };
 
-            var statusItem = new ToolStripMenuItem("Status: Ready (Safe)") { Enabled = false };
-            var dashItem = new ToolStripMenuItem("Open MicDog Dashboard", null, (s, e) => OpenDashboardRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
-            var muteItem = new ToolStripMenuItem("Mute All Microphones", null, (s, e) => ToggleMuteRequested?.Invoke());
+            var itemPad = new Padding(6, 4, 6, 4);
+            var statusItem = new ToolStripMenuItem("✓ Mic Ready to Use") { Enabled = false, Padding = itemPad };
+            var dashItem = new ToolStripMenuItem("⚙ Dashboard", null, (s, e) => OpenDashboardRequested?.Invoke()) { Padding = itemPad };
+            var muteItem = new ToolStripMenuItem("🔇 Mute All Mic", null, (s, e) => ToggleMuteRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
 
-            var overlaySubMenu = new ToolStripMenuItem("Screen Overlay");
-            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")));
-            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss")));
-            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled")));
+            var overlaySubMenu = new ToolStripMenuItem("Screen Overlay") { Padding = itemPad };
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")) { Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss")) { Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled")) { Padding = itemPad });
+            if (overlaySubMenu.DropDown is ToolStripDropDown dd)
+            {
+                dd.Padding = new Padding(4, 5, 4, 5);
+                dd.Opened += (s, e) => ApplyRoundedCorners(dd.Handle);
+            }
 
-            var exitItem = new ToolStripMenuItem("Exit MicDog", null, (s, e) => ExitRequested?.Invoke());
+            var exitItem = new ToolStripMenuItem("Exit MicDog", null, (s, e) => ExitRequested?.Invoke()) { Padding = itemPad };
 
             menu.Items.Add(statusItem);
             menu.Items.Add(new ToolStripSeparator());
@@ -144,7 +166,7 @@ namespace MicDog.UI.Tray
 
             menu.BackColor = bg;
             menu.ForeColor = fg;
-            menu.Renderer = new ToolStripProfessionalRenderer(new ModernThemeColorTable(isDark));
+            menu.Renderer = new ThemedMenuRenderer(isDark);
 
             foreach (ToolStripItem item in menu.Items)
             {
@@ -241,34 +263,38 @@ namespace MicDog.UI.Tray
 
             if (_contextMenu.Items[0] is ToolStripMenuItem statusItem)
             {
+                bool isDark = ResolveIsDarkTheme();
                 if (_micCount == 0)
                 {
-                    statusItem.Text = "Status: No Microphone Detected";
-                    statusItem.ForeColor = Color.FromArgb(217, 119, 6);
+                    statusItem.Text = "⚠ No Mic Detected";
+                    statusItem.ForeColor = isDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(217, 119, 6);
                 }
                 else if (_isMuted)
                 {
-                    statusItem.Text = "Status: Microphone Muted";
-                    statusItem.ForeColor = Color.FromArgb(220, 38, 38);
+                    statusItem.Text = "🔇 Mic Muted (Off)";
+                    statusItem.ForeColor = isDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(217, 119, 6);
                 }
                 else if (_isRecording)
                 {
-                    statusItem.Text = $"Recording: {(_activeAppName.Length > 0 ? _activeAppName : "In Use")}";
-                    statusItem.ForeColor = Color.FromArgb(220, 38, 38);
+                    statusItem.Text = $"🔴 Mic On: {(_activeAppName.Length > 0 ? _activeAppName : "In Use")}";
+                    statusItem.ForeColor = isDark ? Color.FromArgb(248, 113, 113) : Color.FromArgb(220, 38, 38);
                 }
                 else
                 {
-                    statusItem.Text = "Status: Ready (Safe)";
-                    statusItem.ForeColor = Color.FromArgb(22, 163, 74);
+                    statusItem.Text = "✓ Mic Ready to Use";
+                    statusItem.ForeColor = isDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(22, 163, 74);
                 }
             }
 
             if (_contextMenu.Items[3] is ToolStripMenuItem muteItem)
             {
                 muteItem.Enabled = _micCount > 0;
+                string hk = string.IsNullOrWhiteSpace(UserSettingsManager.Current.MuteHotkey)
+                    ? string.Empty
+                    : $" ({UserSettingsManager.Current.MuteHotkey})";
                 muteItem.Text = _micCount == 0
-                    ? "No Microphone Available"
-                    : (_isMuted ? "Unmute All Microphones" : "Mute All Microphones");
+                    ? "No Mic Available"
+                    : (_isMuted ? $"🔊 Unmute All Mic{hk}" : $"🔇 Mute All Mic{hk}");
             }
 
             UpdateOverlaySubMenuChecks();
@@ -289,21 +315,54 @@ namespace MicDog.UI.Tray
         }
     }
 
+    internal class ThemedMenuRenderer : ToolStripProfessionalRenderer
+    {
+        private readonly bool _isDark;
+        public ThemedMenuRenderer(bool isDark) : base(new ModernThemeColorTable(isDark)) => _isDark = isDark;
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (e.Item.Enabled && e.Item.Selected)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var rect = new Rectangle(3, 1, e.Item.Width - 6, e.Item.Height - 2);
+                using var path = new System.Drawing.Drawing2D.GraphicsPath();
+                int r = 5;
+                path.AddArc(rect.X, rect.Y, r * 2, r * 2, 180, 90);
+                path.AddArc(rect.Right - r * 2, rect.Y, r * 2, r * 2, 270, 90);
+                path.AddArc(rect.Right - r * 2, rect.Bottom - r * 2, r * 2, r * 2, 0, 90);
+                path.AddArc(rect.X, rect.Bottom - r * 2, r * 2, r * 2, 90, 90);
+                path.CloseFigure();
+                Color hover = _isDark ? Color.FromArgb(61, 61, 66) : Color.FromArgb(234, 236, 240);
+                using var brush = new SolidBrush(hover);
+                g.FillPath(brush, path);
+            }
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            // Draw disabled status header directly so WinForms does not override ForeColor with GrayText
+            if (e.Item is ToolStripMenuItem mi && !mi.Enabled)
+            {
+                TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, mi.ForeColor, e.TextFormat);
+                return;
+            }
+            base.OnRenderItemText(e);
+        }
+    }
+
     internal class ModernThemeColorTable : ProfessionalColorTable
     {
         private readonly Color _bg;
         private readonly Color _border;
-        private readonly Color _hover;
-        private readonly Color _pressed;
         private readonly Color _sep;
 
         public ModernThemeColorTable(bool isDark)
         {
-            _bg = isDark ? Color.FromArgb(24, 24, 29) : Color.FromArgb(250, 250, 252);
-            _border = isDark ? Color.FromArgb(60, 255, 255, 255) : Color.FromArgb(215, 218, 224);
-            _hover = isDark ? Color.FromArgb(45, 45, 55) : Color.FromArgb(232, 236, 243);
-            _pressed = isDark ? Color.FromArgb(35, 35, 45) : Color.FromArgb(220, 226, 235);
-            _sep = isDark ? Color.FromArgb(50, 255, 255, 255) : Color.FromArgb(226, 230, 236);
+            _bg = isDark ? Color.FromArgb(44, 44, 44) : Color.FromArgb(249, 249, 251);
+            _border = isDark ? Color.FromArgb(68, 68, 72) : Color.FromArgb(220, 223, 228);
+            _sep = isDark ? Color.FromArgb(69, 69, 73) : Color.FromArgb(229, 231, 235);
         }
 
         public override Color ToolStripDropDownBackground => _bg;
@@ -312,11 +371,11 @@ namespace MicDog.UI.Tray
         public override Color ImageMarginGradientEnd => _bg;
         public override Color MenuBorder => _border;
         public override Color MenuItemBorder => Color.Transparent;
-        public override Color MenuItemSelected => _hover;
-        public override Color MenuItemSelectedGradientBegin => _hover;
-        public override Color MenuItemSelectedGradientEnd => _hover;
-        public override Color MenuItemPressedGradientBegin => _pressed;
-        public override Color MenuItemPressedGradientEnd => _pressed;
+        public override Color MenuItemSelected => Color.Transparent;
+        public override Color MenuItemSelectedGradientBegin => Color.Transparent;
+        public override Color MenuItemSelectedGradientEnd => Color.Transparent;
+        public override Color MenuItemPressedGradientBegin => Color.Transparent;
+        public override Color MenuItemPressedGradientEnd => Color.Transparent;
         public override Color SeparatorDark => _sep;
         public override Color SeparatorLight => Color.Transparent;
     }

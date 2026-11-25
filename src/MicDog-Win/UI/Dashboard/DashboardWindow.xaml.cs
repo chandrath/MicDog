@@ -690,9 +690,30 @@ namespace MicDog.UI.Dashboard
 
         private void OnRecordHotkeyClicked(object sender, RoutedEventArgs e)
         {
+            if (_isRecordingHotkey)
+            {
+                CancelHotkeyRecording();
+                return;
+            }
             _isRecordingHotkey = true;
-            TxtHotkeyDisplay.Text = "⌨️ Press keys...";
-            Focus();
+            TxtHotkeyDisplay.Text = "⌨️ Press keys... (Esc to cancel)";
+            BtnRecordHotkey.Focus();
+        }
+
+        private void CancelHotkeyRecording()
+        {
+            if (!_isRecordingHotkey) return;
+            _isRecordingHotkey = false;
+            TxtHotkeyDisplay.Text = string.IsNullOrWhiteSpace(_recordedHotkey) ? "None (Click to set)" : _recordedHotkey;
+        }
+
+        protected override void OnPreviewMouseDown(System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (_isRecordingHotkey && !BtnRecordHotkey.IsMouseOver)
+            {
+                CancelHotkeyRecording();
+            }
+            base.OnPreviewMouseDown(e);
         }
 
         private void OnClearHotkeyClicked(object sender, RoutedEventArgs e)
