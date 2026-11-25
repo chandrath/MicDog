@@ -38,6 +38,29 @@ namespace MicDog.UI.Overlay
         [DllImport("user32.dll")]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
         private readonly DispatcherTimer _dismissTimer;
         private Storyboard? _fadeIn;
         private Storyboard? _fadeOut;
@@ -77,7 +100,7 @@ namespace MicDog.UI.Overlay
                 _fadeOut.Completed += (s, args) => Hide();
             }
 
-            PositionBottomRight();
+            PositionOverlay();
         }
 
         private void BuildCardContextMenu()
@@ -105,12 +128,127 @@ namespace MicDog.UI.Overlay
             HudCard.ContextMenu = menu;
         }
 
-        public void PositionBottomRight()
+        public void RepositionIfVisible()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                if (IsVisible) PositionOverlay();
+            });
+        }
+
+        public void PositionOverlay()
         {
             UpdateLayout();
             var workArea = SystemParameters.WorkArea;
-            Left = workArea.Right - ActualWidth - 14;
-            Top = workArea.Bottom - ActualHeight - 12;
+            double hudW = ActualWidth > 0 ? ActualWidth : 280;
+            double hudH = ActualHeight > 0 ? ActualHeight : 54;
+
+            string horiz = UserSettingsManager.Current.OverlayHorizontal;
+            string vert = UserSettingsManager.Current.OverlayVertical;
+
+            double targetLeft = horiz.ToLowerInvariant() switch
+            {
+                "left" => workArea.Left + 14,
+                "center" => workArea.Left + (workArea.Width - hudW) / 2.0,
+                _ => workArea.Right - hudW - 14
+            };
+
+            bool isTop = vert.Equals("Top", StringComparison.OrdinalIgnoreCase);
+            double targetTop = isTop ? workArea.Top + 12 : workArea.Bottom - hudH - 12;
+
+            targetTop = AvoidFloatingWindowCollisions(targetLeft, targetTop, hudW, hudH, workArea, isTop);
+
+            Left = targetLeft;
+            Top = targetTop;
+        }
+
+        private double AvoidFloatingWindowCollisions(double leftDip, double topDip, double widthDip, double heightDip, Rect workArea, bool isTop)
+        {
+            try
+            {
+                var source = PresentationSource.FromVisual(this);
+                double dpiX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
+                double dpiY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+
+                IntPtr selfHwnd = new WindowInteropHelper(this).Handle;
+                int x1 = (int)(leftDip * dpiX);
+                int y1 = (int)(topDip * dpiY);
+                int wPx = (int)(widthDip * dpiX);
+                int hPx = (int)(heightDip * dpiY);
+                int workTopPx = (int)(workArea.Top * dpiY);
+                int workBottomPx = (int)(workArea.Bottom * dpiY);
+                int workWPx = (int)(workArea.Width * dpiX);
+                int workHPx = (int)(workArea.Height * dpiY);
+                int gapPx = (int)(10 * dpiY);
+
+                var floatingRects = new List<RECT>();
+                var classSb = new System.Text.StringBuilder(64);
+
+                EnumWindows((hWnd, _) =>
+                {
+                    if (hWnd == selfHwnd || !IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
+                    if (!GetWindowRect(hWnd, out RECT r)) return true;
+
+                    int rw = r.Right - r.Left;
+                    int rh = r.Bottom - r.Top;
+                    if (rw <= 20 || rh <= 20) return true;
+                    // Ignore full/large background windows so editors/browsers don't push the HUD
+                    if (rw > workWPx * 0.60 || rh > workHPx * 0.35) return true;
+
+                    classSb.Clear();
+                    if (GetClassName(hWnd, classSb, classSb.Capacity) > 0)
+                    {
+                        string cls = classSb.ToString();
+                        if (cls is "Shell_TrayWnd" or "Progman" or "WorkerW" or "Shell_SecondaryTrayWnd") return true;
+                    }
+
+                    bool isTopmost = (GetWindowLong(hWnd, GWL_EXSTYLE) & 0x00000008 /* WS_EX_TOPMOST */) != 0;
+                    if (isTopmost || (rw <= workWPx * 0.45 && rh <= workHPx * 0.25))
+                    {
+                        floatingRects.Add(r);
+                    }
+                    return true;
+                }, IntPtr.Zero);
+
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    bool moved = false;
+                    int y2 = y1 + hPx;
+                    int x2 = x1 + wPx;
+
+                    foreach (var r in floatingRects)
+                    {
+                        bool overlaps = x1 < r.Right && x2 > r.Left && y1 < r.Bottom && y2 > r.Top;
+                        if (!overlaps) continue;
+
+                        if (isTop)
+                        {
+                            int candidate = r.Bottom + gapPx;
+                            if (candidate + hPx <= workBottomPx && candidate != y1)
+                            {
+                                y1 = candidate;
+                                moved = true;
+                            }
+                        }
+                        else
+                        {
+                            int candidate = r.Top - hPx - gapPx;
+                            if (candidate >= workTopPx && candidate != y1)
+                            {
+                                y1 = candidate;
+                                moved = true;
+                            }
+                        }
+                    }
+                    if (!moved) break;
+                }
+
+                return y1 / dpiY;
+            }
+            catch
+            {
+                return topDip;
+            }
         }
 
         public void ShowNotification(IReadOnlyList<AppProcessDetails> apps, string micDevice, bool isMuted, string overlayMode, int displayDurationMs = 2800)
@@ -126,7 +264,7 @@ namespace MicDog.UI.Overlay
                 BuildIconRail();
                 UpdateVisualState(isMuted);
 
-                PositionBottomRight();
+                PositionOverlay();
                 _isDismissedByUser = false;
                 Show();
 

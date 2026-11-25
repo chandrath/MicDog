@@ -234,6 +234,20 @@
                                     <ComboBoxItem Content="Disabled (Tray Only)" Tag="Disabled"/>
                                 </ComboBox>
                             </Grid>
+                            <Grid Margin="0,6,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Overlay Position:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button x:Name="BtnPosLeft" Content="Left" Tag="Left" Click="OnOverlayHorizontalClicked" Padding="12,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnPosCenter" Content="Center" Tag="Center" Click="OnOverlayHorizontalClicked" Padding="12,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnPosRight" Content="Right" Tag="Right" Click="OnOverlayHorizontalClicked" Padding="12,5" Margin="0,0,14,0"/>
+                                    <Button x:Name="BtnPosTop" Content="Top" Tag="Top" Click="OnOverlayVerticalClicked" Padding="12,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="BtnPosBottom" Content="Bottom" Tag="Bottom" Click="OnOverlayVerticalClicked" Padding="12,5"/>
+                                </StackPanel>
+                            </Grid>
                             <CheckBox x:Name="ChkRunAtStartup" Content="Start MicDog automatically when Windows starts"/>
                             <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>

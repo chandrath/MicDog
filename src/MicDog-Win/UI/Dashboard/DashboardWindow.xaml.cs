@@ -40,6 +40,8 @@ namespace MicDog.UI.Dashboard
         private int _currentTabIndex;
         private bool _isRecordingHotkey;
         private string _recordedHotkey = "Ctrl+Alt+M";
+        private string _overlayHorizontal = AppConfig.Defaults.OverlayHorizontal;
+        private string _overlayVertical = AppConfig.Defaults.OverlayVertical;
         private List<AppProcessDetails> _activeSessions = new();
         private string _activeMicName = "Default Microphone";
         private readonly Dictionary<string, WpfProgressBar> _meterBars = new();
@@ -652,6 +654,9 @@ namespace MicDog.UI.Dashboard
             ChkEnableAudioFeedback.IsChecked = s.EnableAudioFeedback;
             _recordedHotkey = s.MuteHotkey;
             TxtHotkeyDisplay.Text = string.IsNullOrWhiteSpace(_recordedHotkey) ? "None (Click to set)" : _recordedHotkey;
+            _overlayHorizontal = s.OverlayHorizontal;
+            _overlayVertical = s.OverlayVertical;
+            UpdateOverlayPositionButtons();
             ChkIgnoreSoundSettings.IsChecked = s.IgnoreSoundSettings;
             ChkAutoMuteOnIdle.IsChecked = s.AutoMuteOnIdle;
             TxtIdleTimeout.Text = s.AutoMuteIdleTimeoutMinutes.ToString();
@@ -678,6 +683,8 @@ namespace MicDog.UI.Dashboard
             s.RunAtStartup = ChkRunAtStartup.IsChecked == true;
             s.EnableAudioFeedback = ChkEnableAudioFeedback.IsChecked == true;
             s.MuteHotkey = _recordedHotkey;
+            s.OverlayHorizontal = _overlayHorizontal;
+            s.OverlayVertical = _overlayVertical;
             s.IgnoreSoundSettings = ChkIgnoreSoundSettings.IsChecked == true;
             s.AutoMuteOnIdle = ChkAutoMuteOnIdle.IsChecked == true;
             if (int.TryParse(TxtIdleTimeout.Text, out int t) && t > 0) s.AutoMuteIdleTimeoutMinutes = t;
@@ -686,6 +693,47 @@ namespace MicDog.UI.Dashboard
             UserSettingsManager.Save();
             SettingsChanged?.Invoke();
             WpfMessageBox.Show("Settings saved and applied successfully.", AppConfig.DisplayName, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void OnOverlayHorizontalClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is WpfButton btn && btn.Tag is string val)
+            {
+                _overlayHorizontal = val;
+                UpdateOverlayPositionButtons();
+            }
+        }
+
+        private void OnOverlayVerticalClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is WpfButton btn && btn.Tag is string val)
+            {
+                _overlayVertical = val;
+                UpdateOverlayPositionButtons();
+            }
+        }
+
+        private void UpdateOverlayPositionButtons()
+        {
+            var accent = (WpfBrush)FindResource("AccentBrush");
+            var normalBg = (WpfBrush)FindResource("ButtonBgBrush");
+            var normalBorder = (WpfBrush)FindResource("BorderBrush");
+            var normalFg = (WpfBrush)FindResource("TextPrimaryBrush");
+            var activeBg = new SolidColorBrush(WpfColor.FromArgb(40, 56, 189, 248));
+
+            void StyleBtn(WpfButton b, bool active)
+            {
+                b.Background = active ? activeBg : normalBg;
+                b.BorderBrush = active ? accent : normalBorder;
+                b.Foreground = active ? accent : normalFg;
+                b.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+
+            StyleBtn(BtnPosLeft, _overlayHorizontal.Equals("Left", StringComparison.OrdinalIgnoreCase));
+            StyleBtn(BtnPosCenter, _overlayHorizontal.Equals("Center", StringComparison.OrdinalIgnoreCase));
+            StyleBtn(BtnPosRight, _overlayHorizontal.Equals("Right", StringComparison.OrdinalIgnoreCase));
+            StyleBtn(BtnPosTop, _overlayVertical.Equals("Top", StringComparison.OrdinalIgnoreCase));
+            StyleBtn(BtnPosBottom, _overlayVertical.Equals("Bottom", StringComparison.OrdinalIgnoreCase));
         }
 
         private void OnRecordHotkeyClicked(object sender, RoutedEventArgs e)

@@ -20,6 +20,8 @@
   "DefaultSettings": {
     "Theme": "Light",
     "OverlayMode": "Persistent",
+    "OverlayHorizontal": "Right",
+    "OverlayVertical": "Bottom",
     "EnableOverlay": true,
     "OverlayDisplayDurationMs": 3500,
     "EnableAudioFeedback": true,

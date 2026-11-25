@@ -10,6 +10,8 @@ namespace MicDog.Core.Storage
     {
         public string Theme { get; set; } = AppConfig.Defaults.Theme;
         public string OverlayMode { get; set; } = AppConfig.Defaults.OverlayMode;
+        public string OverlayHorizontal { get; set; } = AppConfig.Defaults.OverlayHorizontal;
+        public string OverlayVertical { get; set; } = AppConfig.Defaults.OverlayVertical;
         public bool EnableOverlay { get; set; } = AppConfig.Defaults.EnableOverlay;
         public int OverlayDisplayDurationMs { get; set; } = AppConfig.Defaults.OverlayDisplayDurationMs;
         public bool EnableAudioFeedback { get; set; } = AppConfig.Defaults.EnableAudioFeedback;

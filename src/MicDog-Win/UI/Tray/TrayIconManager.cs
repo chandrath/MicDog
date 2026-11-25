@@ -113,9 +113,16 @@ namespace MicDog.UI.Tray
             var muteItem = new ToolStripMenuItem("🔇 Mute All Mic", null, (s, e) => ToggleMuteRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
 
             var overlaySubMenu = new ToolStripMenuItem("Screen Overlay") { Padding = itemPad };
-            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")) { Padding = itemPad });
-            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss")) { Padding = itemPad });
-            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled")) { Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")) { Tag = "mode:Persistent", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss")) { Tag = "mode:AutoDismiss", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled")) { Tag = "mode:Disabled", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripSeparator());
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Left", null, (s, e) => SetOverlayPosition(horiz: "Left")) { Tag = "h:Left", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Center", null, (s, e) => SetOverlayPosition(horiz: "Center")) { Tag = "h:Center", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Right", null, (s, e) => SetOverlayPosition(horiz: "Right")) { Tag = "h:Right", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripSeparator());
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Top", null, (s, e) => SetOverlayPosition(vert: "Top")) { Tag = "v:Top", Padding = itemPad });
+            overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Bottom", null, (s, e) => SetOverlayPosition(vert: "Bottom")) { Tag = "v:Bottom", Padding = itemPad });
             if (overlaySubMenu.DropDown is ToolStripDropDown dd)
             {
                 dd.Padding = new Padding(4, 5, 4, 5);
@@ -191,18 +198,30 @@ namespace MicDog.UI.Tray
             OverlayModeChanged?.Invoke(mode);
         }
 
+        private void SetOverlayPosition(string? horiz = null, string? vert = null)
+        {
+            if (horiz != null) UserSettingsManager.Current.OverlayHorizontal = horiz;
+            if (vert != null) UserSettingsManager.Current.OverlayVertical = vert;
+            UserSettingsManager.Save();
+            UpdateOverlaySubMenuChecks();
+            OverlayModeChanged?.Invoke(UserSettingsManager.Current.OverlayMode);
+        }
+
         public void UpdateOverlaySubMenuChecks()
         {
             if (_contextMenu.Items.Count > 4 && _contextMenu.Items[4] is ToolStripMenuItem overlaySubMenu)
             {
                 string currentMode = UserSettingsManager.Current.OverlayMode;
+                string currentH = UserSettingsManager.Current.OverlayHorizontal;
+                string currentV = UserSettingsManager.Current.OverlayVertical;
+
                 foreach (ToolStripItem item in overlaySubMenu.DropDownItems)
                 {
-                    if (item is ToolStripMenuItem mi)
+                    if (item is ToolStripMenuItem mi && mi.Tag is string tag)
                     {
-                        bool isChecked = (mi.Text?.Contains("Stay Visible") == true && currentMode == "Persistent") ||
-                                         (mi.Text?.Contains("Auto-Dismiss") == true && currentMode == "AutoDismiss") ||
-                                         (mi.Text?.Contains("Disabled") == true && currentMode == "Disabled");
+                        bool isChecked = tag.StartsWith("mode:") ? tag.Substring(5).Equals(currentMode, StringComparison.OrdinalIgnoreCase) :
+                                         tag.StartsWith("h:") ? tag.Substring(2).Equals(currentH, StringComparison.OrdinalIgnoreCase) :
+                                         tag.StartsWith("v:") && tag.Substring(2).Equals(currentV, StringComparison.OrdinalIgnoreCase);
                         mi.Text = (isChecked ? "✓ " : "   ") + mi.Text?.TrimStart('✓', ' ');
                     }
                 }

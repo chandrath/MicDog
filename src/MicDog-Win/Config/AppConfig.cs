@@ -40,6 +40,8 @@ namespace MicDog.Config
     {
         public string Theme { get; set; } = "Light";
         public string OverlayMode { get; set; } = "Persistent";
+        public string OverlayHorizontal { get; set; } = "Right";
+        public string OverlayVertical { get; set; } = "Bottom";
         public bool EnableOverlay { get; set; } = true;
         public int OverlayDisplayDurationMs { get; set; } = 3500;
         public bool EnableAudioFeedback { get; set; } = true;
