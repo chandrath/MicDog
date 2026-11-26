@@ -255,6 +255,30 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Software Updates Card -->
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Software Updates" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkAutoCheckForUpdates" Content="Automatically check for updates on startup"/>
+                            <Grid Margin="0,8,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnCheckForUpdates" Content="Check for Updates" Click="OnCheckForUpdatesClicked" Padding="14,7" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <TextBlock x:Name="TxtUpdateCurrentVersion" Text="Current version: v0.9.0.1" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="TxtUpdateStatusWrap" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Visibility="Collapsed">
+                                        <Run x:Name="TxtUpdateStatus" Text=""/>
+                                        <Hyperlink x:Name="LinkUpdateDownload" Click="OnUpdateDownloadClicked" Foreground="{DynamicResource AccentBrush}">
+                                            <Run x:Name="RunUpdateDownload" Text=""/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Screen Overlay Card -->
                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
                         <StackPanel>
@@ -437,8 +461,8 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="Repository:" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         <TextBlock Grid.Column="1">
-                            <Hyperlink x:Name="LnkGitHub" NavigateUri="https://github.com/Appsphinx/MicDog" RequestNavigate="OnRequestNavigate" Foreground="{DynamicResource AccentBrush}">
-                                <TextBlock Text="https://github.com/Appsphinx/MicDog"/>
+                            <Hyperlink x:Name="LnkGitHub" NavigateUri="https://github.com/chandrath/MicDog" RequestNavigate="OnRequestNavigate" Foreground="{DynamicResource AccentBrush}">
+                                <TextBlock x:Name="TxtGitHubUrl" Text="https://github.com/chandrath/MicDog"/>
                             </Hyperlink>
                         </TextBlock>
                     </Grid>

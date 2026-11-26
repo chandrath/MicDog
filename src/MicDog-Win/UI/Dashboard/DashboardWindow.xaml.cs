@@ -24,6 +24,7 @@ using MicDog.Config;
 using MicDog.Core.Audio;
 using MicDog.Core.Privacy;
 using MicDog.Core.Storage;
+using MicDog.Core.Updates;
 using MicDog.UI.Theme;
 
 namespace MicDog.UI.Dashboard
@@ -48,6 +49,7 @@ namespace MicDog.UI.Dashboard
         private string _overlayVertical = AppConfig.Defaults.OverlayVertical;
         private List<AppProcessDetails> _activeSessions = new();
         private string _activeMicName = "Default Microphone";
+        private string _latestReleaseUrl = AppConfig.GitHubLatestReleaseUrl;
         private readonly Dictionary<string, WpfProgressBar> _meterBars = new();
 
         public event Action? SettingsChanged;
@@ -678,9 +680,16 @@ namespace MicDog.UI.Dashboard
         {
             TxtAppTitle.Text = AppConfig.DisplayName;
             TxtAboutVersion.Text = $"v{AppConfig.Version} by {AppConfig.Developer} • {AppConfig.Vendor}";
+            TxtUpdateCurrentVersion.Text = $"Current version: v{AppConfig.Version}";
+            if (Uri.TryCreate(AppConfig.GitHubUrl, UriKind.Absolute, out var ghUri))
+            {
+                LnkGitHub.NavigateUri = ghUri;
+                TxtGitHubUrl.Text = AppConfig.GitHubUrl;
+            }
 
             var s = UserSettingsManager.Current;
             ChkRunAtStartup.IsChecked = s.RunAtStartup;
+            ChkAutoCheckForUpdates.IsChecked = s.AutoCheckForUpdates;
             ChkEnableMuteSound.IsChecked = s.EnableAudioFeedback && s.EnableMuteSound;
             ChkEnableUnmuteSound.IsChecked = s.EnableAudioFeedback && s.EnableUnmuteSound;
             _recordedHotkey = s.MuteHotkey;
@@ -735,6 +744,7 @@ namespace MicDog.UI.Dashboard
             if (allOff) s.OverlayMode = "Disabled";
             else if (s.OverlayMode == "Disabled") s.OverlayMode = "Persistent";
             s.RunAtStartup = ChkRunAtStartup.IsChecked == true;
+            s.AutoCheckForUpdates = ChkAutoCheckForUpdates.IsChecked == true;
             s.LeftClickOverlayOpensDashboard = ChkLeftClickOpensDashboard.IsChecked == true;
             s.EnableMuteSound = ChkEnableMuteSound.IsChecked == true;
             s.EnableUnmuteSound = ChkEnableUnmuteSound.IsChecked == true;
@@ -939,6 +949,47 @@ namespace MicDog.UI.Dashboard
         private void OnRequestNavigate(object sender, RequestNavigateEventArgs e)
         {
             try { Process.Start(new ProcessStartInfo { FileName = e.Uri.AbsoluteUri, UseShellExecute = true }); e.Handled = true; } catch { }
+        }
+
+        private async void OnCheckForUpdatesClicked(object sender, RoutedEventArgs e)
+        {
+            BtnCheckForUpdates.IsEnabled = false;
+            TxtUpdateStatusWrap.Visibility = Visibility.Visible;
+            TxtUpdateStatus.Foreground = (WpfBrush)FindResource("TextSecondaryBrush");
+            TxtUpdateStatus.Text = "Checking for updates...";
+            RunUpdateDownload.Text = string.Empty;
+
+            var result = await UpdateChecker.CheckForUpdatesAsync();
+
+            BtnCheckForUpdates.IsEnabled = true;
+            if (!result.Success)
+            {
+                TxtUpdateStatus.Foreground = new SolidColorBrush(WpfColor.FromRgb(245, 158, 11));
+                TxtUpdateStatus.Text = $"Unable to check for updates: {result.ErrorMessage}";
+                return;
+            }
+
+            if (result.IsUpdateAvailable)
+            {
+                _latestReleaseUrl = result.ReleaseUrl;
+                TxtUpdateStatus.Foreground = (WpfBrush)FindResource("AccentBrush");
+                TxtUpdateStatus.Text = $"Update available: v{result.LatestVersion}  ";
+                RunUpdateDownload.Text = "Download latest release →";
+            }
+            else
+            {
+                TxtUpdateStatus.Foreground = new SolidColorBrush(WpfColor.FromRgb(16, 185, 129));
+                TxtUpdateStatus.Text = $"You're up to date (v{result.CurrentVersion}).";
+            }
+        }
+
+        private void OnUpdateDownloadClicked(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(_latestReleaseUrl) { UseShellExecute = true });
+            }
+            catch { }
         }
         #endregion
     }

@@ -59,6 +59,7 @@ namespace MicDog.Config
         public bool AutoMuteOnIdle { get; set; } = false;
         public int AutoMuteIdleTimeoutMinutes { get; set; } = 10;
         public string TrayBlinkMode { get; set; } = "PulseGlow";
+        public bool AutoCheckForUpdates { get; set; } = true;
     }
 
     /// <summary>
@@ -83,6 +84,25 @@ namespace MicDog.Config
         public static string Developer => _model.Developer;
         public static string License => _model.License;
         public static string GitHubUrl => _model.GitHubUrl;
+        public static string GitHubLatestReleaseUrl => $"{_model.GitHubUrl.TrimEnd('/')}/releases/latest";
+
+        /// <summary>
+        /// Derives the GitHub REST API latest-release endpoint from GitHubUrl (SSOT).
+        /// </summary>
+        public static string GitHubApiLatestReleaseUrl
+        {
+            get
+            {
+                if (Uri.TryCreate(_model.GitHubUrl.TrimEnd('/'), UriKind.Absolute, out var uri))
+                {
+                    string repoPath = uri.AbsolutePath.Trim('/');
+                    if (repoPath.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+                        repoPath = repoPath[..^4];
+                    return $"https://api.github.com/repos/{repoPath}/releases/latest";
+                }
+                return string.Empty;
+            }
+        }
         public static string Version => _model.Version;
         public static string Description => _model.Description;
         public static DevConfigIcons Icons => _model.Icons;

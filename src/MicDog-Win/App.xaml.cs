@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using MicDog.Config;
 using MicDog.Core.Audio;
@@ -11,6 +13,7 @@ using MicDog.Core.Idle;
 using MicDog.Core.IPC;
 using MicDog.Core.Privacy;
 using MicDog.Core.Storage;
+using MicDog.Core.Updates;
 using MicDog.UI.Dashboard;
 using MicDog.UI.Overlay;
 using MicDog.UI.Theme;
@@ -134,6 +137,36 @@ namespace MicDog
 
             // Initial State Sync
             SyncState();
+
+            if (UserSettingsManager.Current.AutoCheckForUpdates)
+            {
+                _ = CheckForUpdatesOnStartupAsync();
+            }
+        }
+
+        private async Task CheckForUpdatesOnStartupAsync()
+        {
+            await Task.Delay(3000);
+            var result = await UpdateChecker.CheckForUpdatesAsync();
+            if (!result.Success || !result.IsUpdateAvailable) return;
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                var choice = System.Windows.MessageBox.Show(
+                    $"A new version of {AppConfig.DisplayName} (v{result.LatestVersion}) is available.\nYou are currently running v{result.CurrentVersion}.\n\nWould you like to open the download page?",
+                    $"{AppConfig.DisplayName} Update Available",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+
+                if (choice == MessageBoxResult.Yes)
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo(result.ReleaseUrl) { UseShellExecute = true });
+                    }
+                    catch { }
+                }
+            });
         }
 
         private void OnToggleMute()

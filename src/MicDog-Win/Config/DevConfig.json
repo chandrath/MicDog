@@ -39,7 +39,8 @@
     "AutoMuteOnIdle": false,
     "AutoMuteIdleTimeoutMinutes": 10,
     "TrayBlinkMode": "PulseGlow",
-    "IgnoreSoundSettings": true
+    "IgnoreSoundSettings": true,
+    "AutoCheckForUpdates": true
   },
   "PrivacyLog": {
     "MaxRecords": 1000,
