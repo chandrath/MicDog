@@ -258,11 +258,31 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Tray Icon Style:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <ComboBox x:Name="CmbTrayIconStyle" Grid.Column="1" Width="190" HorizontalAlignment="Left">
-                                    <ComboBoxItem Content="Default (MicDog)" Tag="Default"/>
+                                <ComboBox x:Name="CmbTrayIconStyle" Grid.Column="1" Width="200" HorizontalAlignment="Left">
                                     <ComboBoxItem Content="Minimal (Overlay Mic)" Tag="Minimal"/>
+                                    <ComboBoxItem Content="Classic (MicDog Brand)" Tag="Default"/>
                                 </ComboBox>
                             </Grid>
+                            <Border Background="{DynamicResource CardSubtleBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="150,8,0,2" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                                        <Image x:Name="ImgPreviewReady" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Ready" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                                        <Image x:Name="ImgPreviewRecording" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Recording" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
+                                        <Image x:Name="ImgPreviewMuted" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Muted" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Image x:Name="ImgPreviewNoMic" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0"/>
+                                        <TextBlock Text="No Mic" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
 

@@ -130,6 +130,8 @@ namespace MicDog.UI.Dashboard
                 }
             };
 
+            CmbTrayIconStyle.SelectionChanged += (s, args) => UpdateTrayIconPreview();
+
             SystemThemeWatcher.ThemeChanged += isLight =>
             {
                 Dispatcher.Invoke(() =>
@@ -711,6 +713,23 @@ namespace MicDog.UI.Dashboard
 
             SelectComboBoxTag(CmbTheme, s.Theme);
             SelectComboBoxTag(CmbTrayIconStyle, s.TrayIconStyle);
+            UpdateTrayIconPreview();
+        }
+
+        private void UpdateTrayIconPreview()
+        {
+            string style = (CmbTrayIconStyle.SelectedItem as ComboBoxItem)?.Tag as string ?? AppConfig.Defaults.TrayIconStyle;
+            var (ready, muted, noMic) = MicDog.UI.Tray.IconGenerator.CreateStateIcons(style);
+            using var rec = MicDog.UI.Tray.IconGenerator.CreateRecordingIcon(true);
+            using (ready)
+            using (muted)
+            using (noMic)
+            {
+                ImgPreviewReady.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(ready);
+                ImgPreviewRecording.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(rec);
+                ImgPreviewMuted.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(muted);
+                ImgPreviewNoMic.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(noMic);
+            }
         }
 
         private static void SelectComboBoxTag(System.Windows.Controls.ComboBox combo, string? tagValue)

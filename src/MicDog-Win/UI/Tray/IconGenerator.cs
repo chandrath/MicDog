@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Brush = System.Drawing.Brush;
@@ -36,6 +37,24 @@ namespace MicDog.UI.Tray
         public static Icon CreateOverlayReadyIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(34, 197, 94), isSlashed: false, showWarningBadge: false);
         public static Icon CreateOverlayMutedIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(239, 68, 68), isSlashed: true, showWarningBadge: false);
         public static Icon CreateOverlayNoMicIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(245, 158, 11), isSlashed: false, showWarningBadge: true);
+
+        public static (Icon ready, Icon muted, Icon noMic) CreateStateIcons(string? style)
+        {
+            bool useMinimal = string.Equals(style, "Minimal", StringComparison.OrdinalIgnoreCase);
+            return useMinimal
+                ? (CreateOverlayReadyIcon(), CreateOverlayMutedIcon(), CreateOverlayNoMicIcon())
+                : (CreateReadyIcon(), CreateMutedIcon(), CreateNoMicIcon());
+        }
+
+        public static ImageSource ToImageSource(Icon icon)
+        {
+            var src = Imaging.CreateBitmapSourceFromHIcon(
+                icon.Handle,
+                Int32Rect.Empty,
+                BitmapSizeOptions.FromEmptyOptions());
+            src.Freeze();
+            return src;
+        }
 
         private static Icon RenderOverlayVectorToIcon(WpfColor micColor, bool isSlashed, bool showWarningBadge)
         {

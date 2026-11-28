@@ -41,7 +41,7 @@
     "TrayBlinkMode": "PulseGlow",
     "IgnoreSoundSettings": true,
     "AutoCheckForUpdates": true,
-    "TrayIconStyle": "Default"
+    "TrayIconStyle": "Minimal"
   },
   "PrivacyLog": {
     "MaxRecords": 1000,

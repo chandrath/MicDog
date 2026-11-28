@@ -145,13 +145,8 @@ namespace MicDog.UI.Tray
             return menu;
         }
 
-        private static (Icon ready, Icon muted, Icon noMic) CreateStateIcons()
-        {
-            bool useMinimal = string.Equals(UserSettingsManager.Current.TrayIconStyle, "Minimal", StringComparison.OrdinalIgnoreCase);
-            return useMinimal
-                ? (IconGenerator.CreateOverlayReadyIcon(), IconGenerator.CreateOverlayMutedIcon(), IconGenerator.CreateOverlayNoMicIcon())
-                : (IconGenerator.CreateReadyIcon(), IconGenerator.CreateMutedIcon(), IconGenerator.CreateNoMicIcon());
-        }
+        private static (Icon ready, Icon muted, Icon noMic) CreateStateIcons() =>
+            IconGenerator.CreateStateIcons(UserSettingsManager.Current.TrayIconStyle);
 
         public void ReloadIcons()
         {
