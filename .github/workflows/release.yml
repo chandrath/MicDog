@@ -51,6 +51,14 @@ jobs:
         run: |
           dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained false -o publish/win-x64-reqdotnet10
 
+      - name: Build & Publish Stream Deck Companion
+        shell: pwsh
+        run: |
+          dotnet publish src/MicDog-Win/StreamDeck.Plugin/MicDog.StreamDeck.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o src/MicDog-Win/StreamDeck.Plugin/com.appsphinx.micdog.sdPlugin
+          New-Item -ItemType Directory -Force -Path "src/MicDog-Win/StreamDeck.Plugin/com.appsphinx.micdog.sdPlugin/images" | Out-Null
+          Copy-Item "src/MicDog-Win/Assets/Icons/Status/*.png" "src/MicDog-Win/StreamDeck.Plugin/com.appsphinx.micdog.sdPlugin/images/" -Force
+          Copy-Item "src/MicDog-Win/Assets/Icons/Status/*.png" "src/MicDog-Win/StreamDeck.Plugin/com.appsphinx.micdog.sdPlugin/" -Force
+
       - name: Compress Portables
         shell: pwsh
         run: |
@@ -63,9 +71,9 @@ jobs:
         run: |
           $ver = "${{ steps.vars.outputs.VERSION }}"
           # Self-Contained Installer
-          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\publish\win-x64-self" "/O." "/FMicDog-v$ver-win-x64-Setup" "src/MicDog-Win/Installer/MicDog.iss"
+          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\..\publish\win-x64-self" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup" "/O." "src/MicDog-Win/Installer/MicDog.iss"
           # Framework-Dependent Installer
-          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\publish\win-x64-reqdotnet10" "/O." "/FMicDog-v$ver-win-x64-Setup-ReqDotNet10" "src/MicDog-Win/Installer/MicDog.iss"
+          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\..\publish\win-x64-reqdotnet10" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup-ReqDotNet10" "/O." "src/MicDog-Win/Installer/MicDog.iss"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

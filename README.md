@@ -1,7 +1,7 @@
 <div align="center">
   <img src="src/MicDog-Win/Assets/Icons/Status/status_ready.png" alt="MicDog Logo" width="84" />
   <h1>MicDog</h1>
-  <p><strong>The global microphone kill switch &amp; live usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, and see exactly which app is using your mic in a sleek floating overlay.<br/><sub>Includes an Elgato Stream Deck plugin out of the box.</sub></p>
+  <p><strong>The global microphone kill switch &amp; live usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, and see exactly which app is using your mic in a sleek floating overlay.</p>
 
   <p>
     <a href="https://github.com/chandrath/MicDog/releases/latest">
@@ -29,7 +29,7 @@ I got tired of juggling separate mute buttons across Zoom, Teams, Discord, and b
 
 Windows shows a tiny mic icon in the taskbar, but it doesn't tell you *which* app just grabbed your microphone, and it doesn't give you a single reliable kill switch.
 
-So I built **MicDog**: a lightweight, native Windows utility that stays completely out of your way until something touches your mic, shows you the **exact app icon** the instant recording starts, and gives you one global mute switch that works everywhere.
+So I built **MicDog**: a lightweight, native Windows utility that stays completely out of your way until something touches your mic, shows you the **exact app icon** the instant recording starts, and gives you one global mute switch that works everywhere *(with an Elgato Stream Deck plugin included out of the box too)*.
 
 <p align="center">
   <img src="docs/overlay-preview.png" alt="MicDog Floating HUD showing Handy and Discord recording on Sony ECM-S1" width="380" />
