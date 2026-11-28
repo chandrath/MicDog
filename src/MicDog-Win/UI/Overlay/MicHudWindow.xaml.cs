@@ -68,6 +68,7 @@ namespace MicDog.UI.Overlay
         }
 
         private readonly DispatcherTimer _dismissTimer;
+        private AppProcessDetails? _rightClickedApp;
         private Storyboard? _fadeIn;
         private Storyboard? _fadeOut;
 
@@ -119,10 +120,18 @@ namespace MicDog.UI.Overlay
             muteItem.Click += (s, e) => MuteToggleRequested?.Invoke();
 
             var openLocationItem = new WpfMenuItem { Header = "📁 Open App Location" };
-            openLocationItem.Click += (s, e) => OpenFirstAppFileLocation();
+            openLocationItem.Click += (s, e) =>
+            {
+                if ((s as WpfMenuItem)?.Tag is AppProcessDetails app) OpenAppFileLocation(app);
+            };
 
             var endTaskItem = new WpfMenuItem { Header = "🛑 End Task" };
-            endTaskItem.Click += (s, e) => EndFirstActiveAppTask();
+            endTaskItem.Click += (s, e) =>
+            {
+                if ((s as WpfMenuItem)?.Tag is AppProcessDetails app) EndAppTask(app);
+            };
+
+            var activeAppsMenu = new WpfMenuItem { Header = "🎙 Active Apps", Visibility = Visibility.Collapsed };
 
             var posMenu = new WpfMenuItem { Header = "📍 Position" };
             var posItems = new List<(WpfMenuItem item, string kind, string val)>();
@@ -169,6 +178,7 @@ namespace MicDog.UI.Overlay
             menu.Items.Add(muteItem);
             menu.Items.Add(openLocationItem);
             menu.Items.Add(endTaskItem);
+            menu.Items.Add(activeAppsMenu);
             menu.Items.Add(new WpfSeparator());
             menu.Items.Add(posMenu);
             menu.Items.Add(compactItem);
@@ -176,35 +186,6 @@ namespace MicDog.UI.Overlay
             menu.Items.Add(aboutItem);
             menu.Items.Add(new WpfSeparator());
             menu.Items.Add(dismissItem);
-
-            menu.Opened += (s, e) =>
-            {
-                muteItem.Header = _isCurrentlyMuted ? "🔊 Unmute Microphone" : "🔇 Mute Microphone";
-
-                if (_currentApps.Count > 0)
-                {
-                    string appName = _currentApps[0].FriendlyName;
-                    openLocationItem.Header = $"📁 Open {appName} Location";
-                    openLocationItem.Visibility = Visibility.Visible;
-                    endTaskItem.Header = $"🛑 End {appName} Task";
-                    endTaskItem.Visibility = Visibility.Visible;
-                }
-                else
-                {
-                    openLocationItem.Visibility = Visibility.Collapsed;
-                    endTaskItem.Visibility = Visibility.Collapsed;
-                }
-
-                compactItem.IsChecked = HudLayoutHelper.IsCompactMode();
-                string curH = UserSettingsManager.Current.OverlayHorizontal;
-                string curV = UserSettingsManager.Current.OverlayVertical;
-                foreach (var (mi, kind, val) in posItems)
-                {
-                    mi.IsChecked = kind == "h"
-                        ? val.Equals(curH, StringComparison.OrdinalIgnoreCase)
-                        : val.Equals(curV, StringComparison.OrdinalIgnoreCase);
-                }
-            };
 
             menu.Closed += (s, e) =>
             {
@@ -218,6 +199,7 @@ namespace MicDog.UI.Overlay
 
             HudCard.PreviewMouseRightButtonDown += (s, e) =>
             {
+                _rightClickedApp = FindRightClickedApp(e.OriginalSource as DependencyObject);
                 var hwnd = new WindowInteropHelper(this).Handle;
                 if (hwnd != IntPtr.Zero)
                 {
@@ -228,12 +210,91 @@ namespace MicDog.UI.Overlay
             };
 
             HudCard.ContextMenu = menu;
+
+            HudCard.ContextMenuOpening += (s, e) =>
+            {
+                muteItem.Header = _isCurrentlyMuted ? "🔊 Unmute Microphone" : "🔇 Mute Microphone";
+
+                var targetApp = _rightClickedApp ?? (_currentApps.Count == 1 ? _currentApps[0] : null);
+                if (targetApp != null)
+                {
+                    bool hasPath = !string.IsNullOrEmpty(targetApp.ExecutablePath) && File.Exists(targetApp.ExecutablePath);
+                    openLocationItem.Header = $"📁 Open {targetApp.FriendlyName} Location";
+                    openLocationItem.Tag = targetApp;
+                    openLocationItem.Visibility = hasPath ? Visibility.Visible : Visibility.Collapsed;
+
+                    endTaskItem.Header = $"🛑 End {targetApp.FriendlyName} Task";
+                    endTaskItem.Tag = targetApp;
+                    endTaskItem.Visibility = Visibility.Visible;
+                    activeAppsMenu.Visibility = Visibility.Collapsed;
+                }
+                else if (_currentApps.Count > 1)
+                {
+                    openLocationItem.Visibility = Visibility.Collapsed;
+                    endTaskItem.Visibility = Visibility.Collapsed;
+                    activeAppsMenu.Items.Clear();
+
+                    const int maxMenuApps = 10;
+                    foreach (var app in _currentApps.Take(maxMenuApps))
+                    {
+                        var appSub = new WpfMenuItem { Header = app.FriendlyName };
+                        if (!string.IsNullOrEmpty(app.ExecutablePath) && File.Exists(app.ExecutablePath))
+                        {
+                            var locItem = new WpfMenuItem { Header = "📁 Open Location" };
+                            locItem.Click += (_, _) => OpenAppFileLocation(app);
+                            appSub.Items.Add(locItem);
+                        }
+                        var killItem = new WpfMenuItem { Header = "🛑 End Task" };
+                        killItem.Click += (_, _) => EndAppTask(app);
+                        appSub.Items.Add(killItem);
+                        activeAppsMenu.Items.Add(appSub);
+                    }
+
+                    if (_currentApps.Count > maxMenuApps)
+                    {
+                        activeAppsMenu.Items.Add(new WpfSeparator());
+                        var moreItem = new WpfMenuItem { Header = $"📋 +{_currentApps.Count - maxMenuApps} more (Open Dashboard)..." };
+                        moreItem.Click += (_, _) => OpenDashboardRequested?.Invoke();
+                        activeAppsMenu.Items.Add(moreItem);
+                    }
+
+                    activeAppsMenu.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    openLocationItem.Visibility = Visibility.Collapsed;
+                    endTaskItem.Visibility = Visibility.Collapsed;
+                    activeAppsMenu.Visibility = Visibility.Collapsed;
+                }
+
+                compactItem.IsChecked = HudLayoutHelper.IsCompactMode();
+                string curH = UserSettingsManager.Current.OverlayHorizontal;
+                string curV = UserSettingsManager.Current.OverlayVertical;
+                foreach (var (mi, kind, val) in posItems)
+                {
+                    mi.IsChecked = kind == "h"
+                        ? val.Equals(curH, StringComparison.OrdinalIgnoreCase)
+                        : val.Equals(curV, StringComparison.OrdinalIgnoreCase);
+                }
+            };
         }
 
-        private void EndFirstActiveAppTask()
+        private static AppProcessDetails? FindRightClickedApp(DependencyObject? source)
         {
-            if (_currentApps.Count == 0) return;
-            var app = _currentApps[0];
+            while (source != null)
+            {
+                if (source is FrameworkElement fe && fe.Tag is AppProcessDetails app)
+                    return app;
+
+                source = source is System.Windows.Media.Visual
+                    ? System.Windows.Media.VisualTreeHelper.GetParent(source)
+                    : LogicalTreeHelper.GetParent(source);
+            }
+            return null;
+        }
+
+        private static void EndAppTask(AppProcessDetails app)
+        {
             var res = System.Windows.MessageBox.Show(
                 $"Force close '{app.FriendlyName}' (PID: {app.ProcessId})?\nAny unsaved work in that application may be lost.",
                 "End Task",
@@ -494,13 +555,27 @@ namespace MicDog.UI.Overlay
                     Width = 24,
                     Height = 24,
                     Source = app.AppIconSource,
+                    Tag = app,
                     Margin = new Thickness(0, 0, 5, 0),
-                    ToolTip = $"{app.FriendlyName} (PID: {app.ProcessId}){pathLine}\nUsing: {_currentMicDevice}",
+                    ToolTip = $"{app.FriendlyName} (PID: {app.ProcessId}){pathLine}\nUsing: {_currentMicDevice}\nRight-click for app options",
                     HorizontalAlignment = WpfHorizontalAlignment.Center,
                     VerticalAlignment = WpfVerticalAlignment.Center
                 };
                 System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
-                IconRail.Children.Add(img);
+
+                var iconHitSlot = new Border
+                {
+                    Width = 26,
+                    Height = 26,
+                    Background = WpfBrushes.Transparent,
+                    Margin = new Thickness(0, 0, 4, 0),
+                    Tag = app,
+                    ToolTip = img.ToolTip,
+                    Child = img
+                };
+                img.Margin = new Thickness(0);
+                img.ToolTip = null;
+                IconRail.Children.Add(iconHitSlot);
             }
 
             if (_currentApps.Count > 3)
@@ -699,12 +774,11 @@ namespace MicDog.UI.Overlay
             _aboutWindow.Activate();
         }
 
-        private void OpenFirstAppFileLocation()
+        private static void OpenAppFileLocation(AppProcessDetails app)
         {
-            var first = _currentApps.FirstOrDefault();
-            if (first != null && !string.IsNullOrEmpty(first.ExecutablePath) && File.Exists(first.ExecutablePath))
+            if (!string.IsNullOrEmpty(app.ExecutablePath) && File.Exists(app.ExecutablePath))
             {
-                try { Process.Start("explorer.exe", $"/select,\"{first.ExecutablePath}\""); } catch { }
+                try { Process.Start("explorer.exe", $"/select,\"{app.ExecutablePath}\""); } catch { }
             }
         }
     }

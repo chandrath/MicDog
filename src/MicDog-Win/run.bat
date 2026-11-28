@@ -2,6 +2,9 @@
 setlocal
 cd /d "%~dp0"
 
+REM Stop any running instance so the Release binary is not locked
+taskkill /F /IM MicDog.exe >nul 2>&1
+
 REM Fast incremental build to ensure latest changes are always included
 dotnet build MicDog.csproj -c Release --nologo -v q
 if %ERRORLEVEL% NEQ 0 (

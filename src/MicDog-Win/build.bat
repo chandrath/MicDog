@@ -7,6 +7,10 @@ echo  MicDog Build Script (Appsphinx)
 echo ========================================================
 cd /d "%~dp0"
 
+echo Stopping any running MicDog instances...
+taskkill /F /IM MicDog.exe >nul 2>&1
+taskkill /F /IM MicDog.StreamDeck.exe >nul 2>&1
+
 echo [0/4] Synchronizing SSOT Icons from Assets\Icons\Source...
 powershell -NoProfile -ExecutionPolicy Bypass -File "Assets\Update-Icons.ps1"
 if %ERRORLEVEL% NEQ 0 (
