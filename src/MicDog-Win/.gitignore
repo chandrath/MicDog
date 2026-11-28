@@ -24,3 +24,7 @@ Desktop.ini
 ## Inno Setup temporary files
 _ispack/
 *.iss.bak
+
+## Compiled Stream Deck companion binaries (rebuilt by build.bat and CI)
+StreamDeck.Plugin/com.appsphinx.micdog.sdPlugin/*.exe
+StreamDeck.Plugin/com.appsphinx.micdog.sdPlugin/*.pdb
