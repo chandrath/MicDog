@@ -1,7 +1,7 @@
 <div align="center">
   <img src="src/MicDog-Win/Assets/Icons/Status/status_ready.png" alt="MicDog Logo" width="84" />
   <h1>MicDog</h1>
-  <p><strong>The global microphone kill switch &amp; live usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, and see exactly which app is using your mic in a sleek floating overlay.</p>
+  <p><strong>The no-BS global microphone mute switch &amp; live usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, and see exactly which app is using your mic in a sleek floating overlay.</p>
 
   <p>
     <a href="https://github.com/chandrath/MicDog/releases/latest">
@@ -27,7 +27,7 @@
 
 I got tired of juggling separate mute buttons across Zoom, Teams, Discord, and browser tabs, and still having that split-second doubt about whether my mic was actually muted or quietly listening in the background.
 
-Windows shows a tiny mic icon in the taskbar, but it doesn't tell you *which* app just grabbed your microphone, and it doesn't give you a single reliable kill switch.
+Windows shows a tiny mic icon in the taskbar, but it doesn't tell you *which* app just grabbed your microphone, and it doesn't give you a single reliable mute switch.
 
 So I built **MicDog**: a lightweight, native Windows utility that stays completely out of your way until something touches your mic, shows you the **exact app icon** the instant recording starts, and gives you one global mute switch that works everywhere *(with an Elgato Stream Deck plugin included out of the box too)*.
 
@@ -81,7 +81,7 @@ App metadata, repository links, and factory defaults live in [`src/MicDog-Win/Co
 Yes. MicDog mutes at the Windows WASAPI endpoint level, so wired headsets, USB mics, Bluetooth earbuds, and laptop mics all mute together with one hotkey.
 
 **How is this different from the Windows 11 taskbar mic icon?**
-Windows only tells you *a* mic is active. MicDog shows the exact app icon (Zoom, Discord, Chrome, OBS, etc.) the second it starts listening, logs every session locally, and gives you a global kill switch.
+Windows only tells you *a* mic is active. MicDog shows the exact app icon (Zoom, Discord, Chrome, OBS, etc.) the second it starts listening, logs every session locally, and gives you a global mute switch.
 
 **Do I need to download the Elgato Stream Deck plugin from the Marketplace?**
 No. It's included right inside the MicDog Windows installer, just tick it during setup.
