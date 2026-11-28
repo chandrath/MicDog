@@ -39,6 +39,7 @@ namespace MicDog.Core.Storage
         public string TrayBlinkMode { get; set; } = AppConfig.Defaults.TrayBlinkMode;
         public bool IgnoreSoundSettings { get; set; } = true;
         public bool AutoCheckForUpdates { get; set; } = AppConfig.Defaults.AutoCheckForUpdates;
+        public string TrayIconStyle { get; set; } = AppConfig.Defaults.TrayIconStyle;
     }
 
     public static class UserSettingsManager
@@ -94,7 +95,8 @@ namespace MicDog.Core.Storage
                 AutoMuteOnIdle = AppConfig.Defaults.AutoMuteOnIdle,
                 AutoMuteIdleTimeoutMinutes = AppConfig.Defaults.AutoMuteIdleTimeoutMinutes,
                 TrayBlinkMode = AppConfig.Defaults.TrayBlinkMode,
-                AutoCheckForUpdates = AppConfig.Defaults.AutoCheckForUpdates
+                AutoCheckForUpdates = AppConfig.Defaults.AutoCheckForUpdates,
+                TrayIconStyle = AppConfig.Defaults.TrayIconStyle
             };
 
             Save();

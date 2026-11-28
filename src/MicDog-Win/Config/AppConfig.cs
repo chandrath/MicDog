@@ -60,6 +60,7 @@ namespace MicDog.Config
         public int AutoMuteIdleTimeoutMinutes { get; set; } = 10;
         public string TrayBlinkMode { get; set; } = "PulseGlow";
         public bool AutoCheckForUpdates { get; set; } = true;
+        public string TrayIconStyle { get; set; } = "Default";
     }
 
     /// <summary>

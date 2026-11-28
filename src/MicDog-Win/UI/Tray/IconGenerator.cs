@@ -1,18 +1,106 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Brush = System.Drawing.Brush;
+using Size = System.Drawing.Size;
+using WpfColor = System.Windows.Media.Color;
+using WpfPen = System.Windows.Media.Pen;
+using WpfPoint = System.Windows.Point;
+using Color = System.Drawing.Color;
+using Pen = System.Drawing.Pen;
 
 namespace MicDog.UI.Tray
 {
     public static class IconGenerator
     {
+        private const string OverlayMicPathData =
+            "M12,14 A3,3 0 0,0 15,11 V5 A3,3 0 0,0 9,5 V11 A3,3 0 0,0 12,14 Z " +
+            "M17,11 A5,5 0 0,1 7,11 H5 A7,7 0 0,0 11,17.92 V21 H13 V17.92 A7,7 0 0,0 19,11 H17 Z";
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool DestroyIcon(IntPtr hIcon);
+
         private static string IconsDir => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Icons");
 
         public static Icon CreateReadyIcon() => LoadIconOrFallback("tray_ready.ico", "app.ico") ?? GenerateMicIcon(Color.FromArgb(235, 235, 240), Color.FromArgb(52, 199, 89), false);
         public static Icon CreateIdleIcon() => CreateReadyIcon();
         public static Icon CreateNoMicIcon() => LoadIconOrFallback("tray_unavailable.ico") ?? GenerateMicIcon(Color.FromArgb(140, 140, 145), Color.FromArgb(255, 179, 64), true);
         public static Icon CreateMutedIcon() => LoadIconOrFallback("tray_muted.ico") ?? GenerateMicIcon(Color.FromArgb(130, 130, 138), Color.FromArgb(255, 69, 58), true);
+
+        public static Icon CreateOverlayReadyIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(34, 197, 94), isSlashed: false, showWarningBadge: false);
+        public static Icon CreateOverlayMutedIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(239, 68, 68), isSlashed: true, showWarningBadge: false);
+        public static Icon CreateOverlayNoMicIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(245, 158, 11), isSlashed: false, showWarningBadge: true);
+
+        private static Icon RenderOverlayVectorToIcon(WpfColor micColor, bool isSlashed, bool showWarningBadge)
+        {
+            const int size = 32;
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                // Scale the 24x24 overlay vector (mic bounds X:5..19, Y:2..21) to fill 32x32 cleanly
+                var transform = new TransformGroup();
+                transform.Children.Add(new TranslateTransform(-12.0, -11.5));
+                transform.Children.Add(new ScaleTransform(1.42, 1.42));
+                transform.Children.Add(new TranslateTransform(16.0, 16.0));
+                dc.PushTransform(transform);
+
+                var micBrush = new SolidColorBrush(micColor);
+                micBrush.Freeze();
+                var geometry = Geometry.Parse(OverlayMicPathData);
+                dc.DrawGeometry(micBrush, null, geometry);
+
+                if (isSlashed)
+                {
+                    var slashPen = new WpfPen(micBrush, 2.5)
+                    {
+                        StartLineCap = PenLineCap.Round,
+                        EndLineCap = PenLineCap.Round
+                    };
+                    slashPen.Freeze();
+                    dc.DrawLine(slashPen, new WpfPoint(4, 4), new WpfPoint(20, 20));
+                }
+
+                if (showWarningBadge)
+                {
+                    var badgeBg = new SolidColorBrush(WpfColor.FromRgb(245, 158, 11));
+                    var badgeStroke = new WpfPen(new SolidColorBrush(WpfColor.FromRgb(18, 20, 32)), 1.2);
+                    badgeBg.Freeze();
+                    badgeStroke.Freeze();
+                    dc.DrawEllipse(badgeBg, badgeStroke, new WpfPoint(18.5, 5.5), 4.5, 4.5);
+                }
+
+                dc.Pop();
+            }
+
+            var rtb = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(visual);
+
+            int stride = size * 4;
+            byte[] pixels = new byte[size * stride];
+            rtb.CopyPixels(pixels, stride, 0);
+
+            using var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            var data = bmp.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.WriteOnly, bmp.PixelFormat);
+            Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
+            bmp.UnlockBits(data);
+
+            IntPtr hIcon = bmp.GetHicon();
+            try
+            {
+                using var temp = Icon.FromHandle(hIcon);
+                return (Icon)temp.Clone();
+            }
+            finally
+            {
+                DestroyIcon(hIcon);
+            }
+        }
 
         private static Icon? LoadIconOrFallback(params string[] fileNames)
         {

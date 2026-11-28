@@ -252,6 +252,17 @@
                                     <ComboBoxItem Content="System (Auto)" Tag="System"/>
                                 </ComboBox>
                             </Grid>
+                            <Grid Margin="0,8,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Tray Icon Style:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbTrayIconStyle" Grid.Column="1" Width="190" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Default (MicDog)" Tag="Default"/>
+                                    <ComboBoxItem Content="Minimal (Overlay Mic)" Tag="Minimal"/>
+                                </ComboBox>
+                            </Grid>
                         </StackPanel>
                     </Border>
 

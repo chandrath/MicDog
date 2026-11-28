@@ -710,6 +710,7 @@ namespace MicDog.UI.Dashboard
             ChkLeftClickOpensDashboard.IsChecked = s.LeftClickOverlayOpensDashboard;
 
             SelectComboBoxTag(CmbTheme, s.Theme);
+            SelectComboBoxTag(CmbTrayIconStyle, s.TrayIconStyle);
         }
 
         private static void SelectComboBoxTag(System.Windows.Controls.ComboBox combo, string? tagValue)
@@ -757,6 +758,7 @@ namespace MicDog.UI.Dashboard
             s.AutoMuteOnIdle = ChkAutoMuteOnIdle.IsChecked == true;
             if (int.TryParse(TxtIdleTimeout.Text, out int t) && t > 0) s.AutoMuteIdleTimeoutMinutes = t;
             if (CmbTheme.SelectedItem is ComboBoxItem th && th.Tag is string thm) s.Theme = thm;
+            if (CmbTrayIconStyle.SelectedItem is ComboBoxItem ti && ti.Tag is string tis) s.TrayIconStyle = tis;
 
             UserSettingsManager.Save();
             SettingsChanged?.Invoke();

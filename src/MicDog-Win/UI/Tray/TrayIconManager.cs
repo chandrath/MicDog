@@ -12,9 +12,9 @@ namespace MicDog.UI.Tray
         private readonly NotifyIcon _notifyIcon;
         private readonly ContextMenuStrip _contextMenu;
         private readonly System.Windows.Forms.Timer _blinkTimer;
-        private readonly Icon _readyIcon;
-        private readonly Icon _mutedIcon;
-        private readonly Icon _noMicIcon;
+        private Icon _readyIcon;
+        private Icon _mutedIcon;
+        private Icon _noMicIcon;
         private readonly Icon _recOnIcon;
         private readonly Icon _recOffIcon;
         private bool _blinkPhase;
@@ -31,9 +31,7 @@ namespace MicDog.UI.Tray
 
         public TrayIconManager()
         {
-            _readyIcon = IconGenerator.CreateReadyIcon();
-            _mutedIcon = IconGenerator.CreateMutedIcon();
-            _noMicIcon = IconGenerator.CreateNoMicIcon();
+            (_readyIcon, _mutedIcon, _noMicIcon) = CreateStateIcons();
             _recOnIcon = IconGenerator.CreateRecordingIcon(true);
             _recOffIcon = IconGenerator.CreateRecordingIcon(false);
 
@@ -145,6 +143,28 @@ namespace MicDog.UI.Tray
 
             ApplyMenuTheme(menu);
             return menu;
+        }
+
+        private static (Icon ready, Icon muted, Icon noMic) CreateStateIcons()
+        {
+            bool useMinimal = string.Equals(UserSettingsManager.Current.TrayIconStyle, "Minimal", StringComparison.OrdinalIgnoreCase);
+            return useMinimal
+                ? (IconGenerator.CreateOverlayReadyIcon(), IconGenerator.CreateOverlayMutedIcon(), IconGenerator.CreateOverlayNoMicIcon())
+                : (IconGenerator.CreateReadyIcon(), IconGenerator.CreateMutedIcon(), IconGenerator.CreateNoMicIcon());
+        }
+
+        public void ReloadIcons()
+        {
+            var oldReady = _readyIcon;
+            var oldMuted = _mutedIcon;
+            var oldNoMic = _noMicIcon;
+
+            (_readyIcon, _mutedIcon, _noMicIcon) = CreateStateIcons();
+            UpdateState(_isRecording, _isMuted, _micCount, _activeAppName);
+
+            oldReady.Dispose();
+            oldMuted.Dispose();
+            oldNoMic.Dispose();
         }
 
         public void ApplyTheme()
