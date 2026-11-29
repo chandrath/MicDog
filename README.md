@@ -84,12 +84,6 @@ Or run `build.bat` inside `src\MicDog-Win` to generate the release build and Inn
 
 ---
 
-## Configuration (Single Source of Truth)
-
-App metadata, repository links, and factory defaults live in [`src/MicDog-Win/Config/DevConfig.json`](src/MicDog-Win/Config/DevConfig.json), while user preferences are stored locally in `%AppData%\Appsphinx\MicDog\settings.json`.
-
----
-
 ## FAQ
 
 **Does it work with Bluetooth, USB, and built-in mics?**
