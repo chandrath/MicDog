@@ -17,14 +17,14 @@ namespace MicDog.Core.Audio
         {
             try
             {
-                var defaultDevice = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                using var defaultDevice = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
                 return defaultDevice.AudioEndpointVolume.Mute;
             }
             catch
             {
                 try
                 {
-                    var defaultConsole = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
+                    using var defaultConsole = _deviceEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console);
                     return defaultConsole.AudioEndpointVolume.Mute;
                 }
                 catch
@@ -49,6 +49,7 @@ namespace MicDog.Core.Audio
                 var captureDevices = _deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
                 foreach (var device in captureDevices)
                 {
+                    using (device)
                     try
                     {
                         device.AudioEndpointVolume.Mute = mute;

@@ -66,6 +66,7 @@ namespace MicDog.Core.Audio
             {
                 var activeAppsMap = new Dictionary<int, AppProcessDetails>();
                 bool inUse = false;
+                bool anyEndpointMuted = false;
                 string activeMicName = "Default Microphone";
 
                 var devices = _deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
@@ -75,6 +76,12 @@ namespace MicDog.Core.Audio
                     using (device)
                     try
                     {
+                        try
+                        {
+                            if (device.AudioEndpointVolume.Mute) anyEndpointMuted = true;
+                        }
+                        catch { }
+
                         var sessionManager = device.AudioSessionManager;
                         if (sessionManager == null) continue;
 
@@ -130,7 +137,7 @@ namespace MicDog.Core.Audio
                     .ToList();
                 CurrentMicrophoneDevice = activeMicName;
 
-                string sig = $"{inUse}:{activeDeviceCount}:{activeMicName}:{string.Join(",", CurrentActiveApplications.Select(x => x.ProcessId))}";
+                string sig = $"{inUse}:{anyEndpointMuted}:{activeDeviceCount}:{activeMicName}:{string.Join(",", CurrentActiveApplications.Select(x => x.ProcessId))}";
                 if (_lastState != inUse || _lastSignature != sig)
                 {
                     _lastState = inUse;

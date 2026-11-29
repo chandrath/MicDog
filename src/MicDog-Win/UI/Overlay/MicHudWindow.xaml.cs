@@ -69,6 +69,7 @@ namespace MicDog.UI.Overlay
 
         private readonly DispatcherTimer _dismissTimer;
         private AppProcessDetails? _rightClickedApp;
+        private HashSet<int> _knownRecordingPids = new();
         private Storyboard? _fadeIn;
         private Storyboard? _fadeOut;
 
@@ -439,7 +440,18 @@ namespace MicDog.UI.Overlay
                 OverlayMicState? prevState = _lastEvaluatedState;
                 bool stateChanged = isInitial || _lastEvaluatedState!.Value != nextState;
 
-                if (stateChanged)
+                bool hasNewRecordingApp = false;
+                if (nextState == OverlayMicState.Recording)
+                {
+                    hasNewRecordingApp = apps.Any(a => !_knownRecordingPids.Contains(a.ProcessId));
+                    _knownRecordingPids = apps.Select(a => a.ProcessId).ToHashSet();
+                }
+                else
+                {
+                    _knownRecordingPids.Clear();
+                }
+
+                if (stateChanged || hasNewRecordingApp)
                 {
                     _isDismissedByUser = false;
                 }
@@ -470,7 +482,7 @@ namespace MicDog.UI.Overlay
                     return;
                 }
 
-                if (!stateChanged && !forceShow)
+                if (!stateChanged && !hasNewRecordingApp && !forceShow)
                 {
                     if (string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase) && !IsVisible)
                     {
