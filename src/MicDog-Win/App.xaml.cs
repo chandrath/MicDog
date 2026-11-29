@@ -104,6 +104,16 @@ namespace MicDog
             _trayManager.ExitRequested += ExitApplication;
             _trayManager.OverlayModeChanged += mode => OnSettingsChanged();
             _trayManager.BlinkPhaseChanged += phase => _hudWindow?.SetBlinkPhase(phase);
+            _trayManager.ShowOverlayRequested += () => SyncState(forceOverlay: true);
+            _trayManager.HideOverlayRequested += () => _hudWindow?.DismissOverlay();
+            _trayManager.QueryOverlayVisibility = () =>
+            {
+                bool isVisible = _hudWindow?.IsVisible == true;
+                bool overlayEnabled = UserSettingsManager.Current.EnableOverlay &&
+                                      !string.Equals(UserSettingsManager.Current.OverlayMode, "Disabled", StringComparison.OrdinalIgnoreCase);
+                bool canShow = overlayEnabled && (_captureMonitor?.IsMicrophoneInUse == true);
+                return (isVisible, canShow);
+            };
 
             // Wire HUD Actions
             _hudWindow.MuteToggleRequested += OnToggleMute;

@@ -28,6 +28,12 @@ namespace MicDog.UI.Tray
         public event Action? ExitRequested;
         public event Action<string>? OverlayModeChanged;
         public event Action<bool>? BlinkPhaseChanged;
+        public event Action? ShowOverlayRequested;
+        public event Action? HideOverlayRequested;
+        public Func<(bool isVisible, bool canShow)>? QueryOverlayVisibility;
+
+        private ToolStripMenuItem? _overlayVisibilityItem;
+        private ToolStripMenuItem? _overlaySubMenu;
 
         public TrayIconManager()
         {
@@ -112,6 +118,7 @@ namespace MicDog.UI.Tray
             var muteItem = new ToolStripMenuItem("🔇 Mute All Mic", null, (s, e) => ToggleMuteRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
 
             var overlaySubMenu = new ToolStripMenuItem("Screen Overlay") { Padding = itemPad };
+            _overlaySubMenu = overlaySubMenu;
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Stay Visible While Recording", null, (s, e) => SetOverlayMode("Persistent")) { Tag = "mode:Persistent", Padding = itemPad });
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Auto-Dismiss (3s Notification)", null, (s, e) => SetOverlayMode("AutoDismiss")) { Tag = "mode:AutoDismiss", Padding = itemPad });
             overlaySubMenu.DropDownItems.Add(new ToolStripMenuItem("Disabled", null, (s, e) => SetOverlayMode("Disabled")) { Tag = "mode:Disabled", Padding = itemPad });
@@ -133,16 +140,46 @@ namespace MicDog.UI.Tray
 
             var exitItem = new ToolStripMenuItem("Exit MicDog", null, (s, e) => ExitRequested?.Invoke()) { Padding = itemPad };
 
+            _overlayVisibilityItem = new ToolStripMenuItem("👁 Show Overlay", null, (s, e) =>
+            {
+                if (_overlayVisibilityItem?.Tag is true) HideOverlayRequested?.Invoke();
+                else ShowOverlayRequested?.Invoke();
+            }) { Padding = itemPad, Visible = false };
+
             menu.Items.Add(statusItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(dashItem);
             menu.Items.Add(muteItem);
+            menu.Items.Add(_overlayVisibilityItem);
             menu.Items.Add(overlaySubMenu);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(exitItem);
 
+            menu.Opening += (s, e) => UpdateOverlayVisibilityMenuItem();
             ApplyMenuTheme(menu);
             return menu;
+        }
+
+        private void UpdateOverlayVisibilityMenuItem()
+        {
+            if (_overlayVisibilityItem == null || QueryOverlayVisibility == null) return;
+            var (isVisible, canShow) = QueryOverlayVisibility();
+            if (isVisible)
+            {
+                _overlayVisibilityItem.Text = "✕ Hide Overlay";
+                _overlayVisibilityItem.Tag = true;
+                _overlayVisibilityItem.Visible = true;
+            }
+            else if (canShow)
+            {
+                _overlayVisibilityItem.Text = "👁 Show Overlay";
+                _overlayVisibilityItem.Tag = false;
+                _overlayVisibilityItem.Visible = true;
+            }
+            else
+            {
+                _overlayVisibilityItem.Visible = false;
+            }
         }
 
         private static (Icon ready, Icon muted, Icon noMic) CreateStateIcons() =>
@@ -236,7 +273,7 @@ namespace MicDog.UI.Tray
 
         public void UpdateOverlaySubMenuChecks()
         {
-            if (_contextMenu.Items.Count > 4 && _contextMenu.Items[4] is ToolStripMenuItem overlaySubMenu)
+            if (_overlaySubMenu is ToolStripMenuItem overlaySubMenu)
             {
                 string currentMode = UserSettingsManager.Current.OverlayMode;
                 string currentStyle = string.IsNullOrWhiteSpace(UserSettingsManager.Current.OverlayStyle) ? AppConfig.Defaults.OverlayStyle : UserSettingsManager.Current.OverlayStyle;

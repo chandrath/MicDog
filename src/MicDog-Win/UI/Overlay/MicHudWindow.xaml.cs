@@ -792,6 +792,15 @@ namespace MicDog.UI.Overlay
             });
         }
 
+        public void DismissOverlay()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _isDismissedByUser = true;
+                HideNotification();
+            });
+        }
+
         private void OnDismissClicked(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
