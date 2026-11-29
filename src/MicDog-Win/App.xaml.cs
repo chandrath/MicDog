@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using MicDog.Config;
+using MicDog.Core;
 using MicDog.Core.Audio;
 using MicDog.Core.AudioFeedback;
 using MicDog.Core.Hotkey;
@@ -142,6 +143,8 @@ namespace MicDog
             {
                 _ = CheckForUpdatesOnStartupAsync();
             }
+
+            _ = Task.Delay(4000).ContinueWith(_ => MemoryHelper.TrimWorkingSet());
         }
 
         private async Task CheckForUpdatesOnStartupAsync()

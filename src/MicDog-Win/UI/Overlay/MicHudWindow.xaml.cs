@@ -106,7 +106,11 @@ namespace MicDog.UI.Overlay
 
             if (_fadeOut != null)
             {
-                _fadeOut.Completed += (s, args) => Hide();
+                _fadeOut.Completed += (s, args) =>
+                {
+                    Hide();
+                    MicDog.Core.MemoryHelper.TrimWorkingSet();
+                };
             }
 
             PositionOverlay();

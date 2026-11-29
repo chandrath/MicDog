@@ -34,9 +34,6 @@ namespace MicDog.UI.Dashboard
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-        [DllImport("kernel32.dll")]
-        private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr dwMinimumWorkingSetSize, IntPtr dwMaximumWorkingSetSize);
-
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
         private readonly WasapiDeviceManager _deviceManager;
@@ -70,12 +67,7 @@ namespace MicDog.UI.Dashboard
                 e.Cancel = true;
                 Hide();
                 _deviceManager.StopMonitoring();
-                try
-                {
-                    GC.Collect(2, GCCollectionMode.Optimized, false);
-                    SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, new IntPtr(-1), new IntPtr(-1));
-                }
-                catch { }
+                MicDog.Core.MemoryHelper.TrimWorkingSet();
             };
         }
 
