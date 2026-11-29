@@ -1,7 +1,7 @@
 <div align="center">
   <img src="src/MicDog-Win/Assets/Icons/Status/status_ready.png" alt="MicDog Logo" width="84" />
   <h1>MicDog</h1>
-  <p><strong>The no-BS global microphone mute switch &amp; live usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, and see exactly which app is using your mic in a sleek floating overlay.</p>
+  <p><strong>The no-BS global microphone mute switch &amp; Dynamic Island-style usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, and see exactly which app is using your mic in a sleek floating overlay.</p>
 
   <p>
     <a href="https://github.com/chandrath/MicDog/releases/latest">
