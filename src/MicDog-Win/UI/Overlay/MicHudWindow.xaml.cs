@@ -192,31 +192,7 @@ namespace MicDog.UI.Overlay
             menu.Items.Add(new WpfSeparator());
             menu.Items.Add(dismissItem);
 
-            menu.Closed += (s, e) =>
-            {
-                var hwnd = new WindowInteropHelper(this).Handle;
-                if (hwnd != IntPtr.Zero)
-                {
-                    int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
-                    SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
-                }
-            };
-
-            HudCard.PreviewMouseRightButtonDown += (s, e) =>
-            {
-                _rightClickedApp = FindRightClickedApp(e.OriginalSource as DependencyObject);
-                var hwnd = new WindowInteropHelper(this).Handle;
-                if (hwnd != IntPtr.Zero)
-                {
-                    int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
-                    SetWindowLong(hwnd, GWL_EXSTYLE, (exStyle | WS_EX_TOOLWINDOW) & ~WS_EX_NOACTIVATE);
-                    SetForegroundWindow(hwnd);
-                }
-            };
-
-            HudCard.ContextMenu = menu;
-
-            HudCard.ContextMenuOpening += (s, e) =>
+            void PopulateContextMenu()
             {
                 muteItem.Header = _isCurrentlyMuted ? "🔊 Unmute Microphone" : "🔇 Mute Microphone";
 
@@ -259,7 +235,7 @@ namespace MicDog.UI.Overlay
                     {
                         activeAppsMenu.Items.Add(new WpfSeparator());
                         var moreItem = new WpfMenuItem { Header = $"📋 +{_currentApps.Count - maxMenuApps} more (Open Dashboard)..." };
-                        moreItem.Click += (_, _) => OpenDashboardRequested?.Invoke();
+                        moreItem.Click += (_, _) => Dispatcher.BeginInvoke(() => OpenDashboardRequested?.Invoke());
                         activeAppsMenu.Items.Add(moreItem);
                     }
 
@@ -281,6 +257,46 @@ namespace MicDog.UI.Overlay
                         ? val.Equals(curH, StringComparison.OrdinalIgnoreCase)
                         : val.Equals(curV, StringComparison.OrdinalIgnoreCase);
                 }
+            }
+
+            menu.Closed += (s, e) =>
+            {
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+                }
+            };
+
+            HudCard.PreviewMouseRightButtonDown += (s, e) =>
+            {
+                _rightClickedApp = FindRightClickedApp(e.OriginalSource as DependencyObject);
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, (exStyle | WS_EX_TOOLWINDOW) & ~WS_EX_NOACTIVATE);
+                    SetForegroundWindow(hwnd);
+                }
+            };
+
+            HudCard.PreviewMouseRightButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                _rightClickedApp ??= FindRightClickedApp(e.OriginalSource as DependencyObject);
+
+                var hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    SetForegroundWindow(hwnd);
+                }
+
+                PopulateContextMenu();
+                if (menu.IsOpen) menu.IsOpen = false;
+                menu.PlacementTarget = HudCard;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+                menu.IsOpen = true;
             };
         }
 
