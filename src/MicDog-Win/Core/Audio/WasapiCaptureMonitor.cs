@@ -124,7 +124,10 @@ namespace MicDog.Core.Audio
                 }
 
                 IsMicrophoneInUse = inUse;
-                CurrentActiveApplications = activeAppsMap.Values.ToList();
+                CurrentActiveApplications = activeAppsMap.Values
+                    .OrderBy(a => a.FriendlyName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.ProcessId)
+                    .ToList();
                 CurrentMicrophoneDevice = activeMicName;
 
                 string sig = $"{inUse}:{activeDeviceCount}:{activeMicName}:{string.Join(",", CurrentActiveApplications.Select(x => x.ProcessId))}";

@@ -313,8 +313,15 @@ namespace MicDog
             {
                 _dashboardWindow.UpdateActiveSessions(_captureMonitor.CurrentActiveApplications, _captureMonitor.CurrentMicrophoneDevice);
             }
+            if (_dashboardWindow.WindowState == WindowState.Minimized)
+            {
+                _dashboardWindow.WindowState = WindowState.Normal;
+            }
             _dashboardWindow.Show();
+            _dashboardWindow.Topmost = true;
+            _dashboardWindow.Topmost = false;
             _dashboardWindow.Activate();
+            _dashboardWindow.Focus();
         }
 
         private void ExitApplication()

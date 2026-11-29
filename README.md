@@ -34,7 +34,7 @@ So I built **MicDog**: a lightweight, native Windows utility that stays complete
 <p align="center">
   <img src="docs/overlay-preview.png" alt="MicDog Floating HUD showing Handy and Discord recording on Sony ECM-S1" width="380" />
   <br/>
-  <sub><i>Live floating HUD showing active capture apps (Handy + Discord) and the active mic (Sony ECM-S1).</i></sub>
+  <sub><i>Live floating HUD showing active capture apps (Discord, Chrome, Handy) and the active mic (Sony ECM-S1).</i></sub>
 </p>
 
 ---
@@ -47,6 +47,21 @@ So I built **MicDog**: a lightweight, native Windows utility that stays complete
 - **Dynamic Island-style HUD:** Sleek floating pill with **Detailed** and **Compact** modes, per-state visibility rules (Recording, Muted, Ready, No Device), and quick right-click actions (*Mute*, *Open App Location*, *End Task*).
 - **Privacy History & Idle Guard:** Local log of which apps accessed your mic and for how long, plus optional auto-mute when your keyboard and mouse go idle.
 - **Elgato Stream Deck ready (bundled):** The Stream Deck plugin is built straight into the installer, so you can see your mic status on a key and mute with one tap without downloading anything from the Elgato Marketplace.
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" valign="middle">
+        <img src="docs/tray-states.png" alt="MicDog System Tray States: Ready, Recording, Muted, No Mic" width="340" /><br/>
+        <sub><i>Mic status in the system tray</i></sub>
+      </td>
+      <td align="center" valign="middle">
+        <img src="docs/streamdeck-preview.png" alt="MicDog Elgato Stream Deck Keys: Ready, Mic On, Muted, No Mic" width="220" /><br/>
+        <sub><i>Bundled Elgato Stream Deck plugin</i></sub>
+      </td>
+    </tr>
+  </table>
+</div>
 
 ---
 

@@ -170,7 +170,7 @@ namespace MicDog.UI.Overlay
             aboutItem.Click += (s, e) => OnAboutClicked();
 
             var dashboardItem = new WpfMenuItem { Header = "⚙ Open Dashboard" };
-            dashboardItem.Click += (s, e) => OpenDashboardRequested?.Invoke();
+            dashboardItem.Click += (s, e) => Dispatcher.BeginInvoke(() => OpenDashboardRequested?.Invoke());
 
             var dismissItem = new WpfMenuItem { Header = "✕ Dismiss Overlay" };
             dismissItem.Click += (s, e) => OnDismissClicked(s, e);
