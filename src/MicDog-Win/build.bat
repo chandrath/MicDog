@@ -80,7 +80,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo Compiling Installer 2 of 2: Framework-Dependent ReqDotNet10...
-"%ISCC_PATH%" "/DBuildOutputDir=..\publish\FrameworkDependent" "/DOutputBaseFilename=MicDog-v0.9.0.1-win-x64-Setup-ReqDotNet10" "Installer\MicDog.iss"
+"%ISCC_PATH%" "/DRequiresDotNet10=1" "/DBuildOutputDir=..\publish\FrameworkDependent" "/DOutputBaseFilename=MicDog-v0.9.0.1-win-x64-Setup-ReqDotNet10" "Installer\MicDog.iss"
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Inno Setup compilation for ReqDotNet10 failed.
     exit /b %ERRORLEVEL%

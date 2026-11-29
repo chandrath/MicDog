@@ -33,6 +33,10 @@
   #define OutputBaseFilename "MicDog-v" + AppVersion + "-Setup"
 #endif
 
+#ifndef DotNetDownloadUrl
+  #define DotNetDownloadUrl "https://dotnet.microsoft.com/en-us/download/dotnet/10.0"
+#endif
+
 [Setup]
 AppId={{{#AppId}}}
 AppName={#AppName}
@@ -202,12 +206,58 @@ begin
   Sleep(1000);
 end;
 
+#ifdef RequiresDotNet10
+function IsDotNet10DesktopInstalled(): Boolean;
+var
+  names: TArrayOfString;
+  i: Integer;
+  findRec: TFindRec;
+begin
+  Result := False;
+
+  if RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', names) then
+  begin
+    for i := 0 to GetArrayLength(names) - 1 do
+    begin
+      if Pos('10.', names[i]) = 1 then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
+  end;
+
+  if FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\10.*'), findRec) then
+  begin
+    FindClose(findRec);
+    Result := True;
+  end;
+end;
+#endif
+
 function InitializeSetup(): Boolean;
 var
   installedVer: String;
   cmp: Integer;
+  errCode: Integer;
 begin
   Result := True;
+#ifdef RequiresDotNet10
+  if not IsDotNet10DesktopInstalled() then
+  begin
+    if not WizardSilent() then
+    begin
+      if MsgBox('{#DisplayName} (Framework-Dependent) requires the .NET 10 Desktop Runtime (x64), which was not detected on this PC.' + #13#10 + #13#10 +
+                'Would you like to open the official Microsoft download page now?',
+                mbError, MB_YESNO) = IDYES then
+      begin
+        ShellExec('open', '{#DotNetDownloadUrl}', '', '', SW_SHOWNORMAL, ewNoWait, errCode);
+      end;
+    end;
+    Result := False;
+    Exit;
+  end;
+#endif
   TaskKillStreamDeckPlugin();
 
   installedVer := GetInstalledVersion();

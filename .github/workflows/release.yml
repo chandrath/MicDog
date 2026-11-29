@@ -73,7 +73,7 @@ jobs:
           # Self-Contained Installer
           iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\..\publish\win-x64-self" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup" "/O." "src/MicDog-Win/Installer/MicDog.iss"
           # Framework-Dependent Installer
-          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\..\publish\win-x64-reqdotnet10" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup-ReqDotNet10" "/O." "src/MicDog-Win/Installer/MicDog.iss"
+          iscc "/DAppVersion=$ver" "/DRequiresDotNet10=1" "/DBuildOutputDir=..\..\..\publish\win-x64-reqdotnet10" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup-ReqDotNet10" "/O." "src/MicDog-Win/Installer/MicDog.iss"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
