@@ -1,6 +1,8 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using MicDog.Config;
 using MicDog.Core.Storage;
 using WpfButton = System.Windows.Controls.Button;
@@ -13,6 +15,28 @@ namespace MicDog.UI.Overlay
     /// </summary>
     internal static class HudLayoutHelper
     {
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        private static readonly IntPtr HwndTopMost = new(-1);
+        private const uint SwpNoMove = 0x0002;
+        private const uint SwpNoSize = 0x0001;
+        private const uint SwpNoActivate = 0x0010;
+
+        public static void EnsureTopMost(Window window)
+        {
+            try
+            {
+                window.Topmost = true;
+                var hwnd = new WindowInteropHelper(window).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    SetWindowPos(hwnd, HwndTopMost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
+                }
+            }
+            catch { }
+        }
+
         public static bool IsCompactMode()
         {
             string style = UserSettingsManager.Current.OverlayStyle;

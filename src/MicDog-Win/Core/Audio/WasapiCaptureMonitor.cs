@@ -33,6 +33,7 @@ namespace MicDog.Core.Audio
         private static readonly object _muteLock = new();
 
         public event EventHandler<CaptureStateEventArgs>? StateChanged;
+        public Func<AppProcessDetails, bool>? ShouldForceMuteApp { get; set; }
 
         public bool IsMicrophoneInUse { get; private set; }
         public List<AppProcessDetails> CurrentActiveApplications { get; private set; } = new();
@@ -109,19 +110,23 @@ namespace MicDog.Core.Audio
                                     }
 
                                     // Enforce per-app mute persistently across session resets
+                                    bool manualMute;
                                     lock (_muteLock)
                                     {
-                                        if (_mutedPids.Contains(pid))
+                                        manualMute = _mutedPids.Contains(pid);
+                                    }
+
+                                    bool policyMute = ShouldForceMuteApp?.Invoke(procDetails) == true;
+                                    if (manualMute || policyMute)
+                                    {
+                                        try
                                         {
-                                            try
+                                            if (!session.SimpleAudioVolume.Mute)
                                             {
-                                                if (!session.SimpleAudioVolume.Mute)
-                                                {
-                                                    session.SimpleAudioVolume.Mute = true;
-                                                }
+                                                session.SimpleAudioVolume.Mute = true;
                                             }
-                                            catch { }
                                         }
+                                        catch { }
                                     }
                                 }
                             }

@@ -24,6 +24,14 @@ namespace MicDog.UI.Tray
             "M12,14 A3,3 0 0,0 15,11 V5 A3,3 0 0,0 9,5 V11 A3,3 0 0,0 12,14 Z " +
             "M17,11 A5,5 0 0,1 7,11 H5 A7,7 0 0,0 11,17.92 V21 H13 V17.92 A7,7 0 0,0 19,11 H17 Z";
 
+        // 24x24 SVG dog-head guard silhouette (ears, head, snout)
+        private const string DogModePathData =
+            "M5,3 L9.2,7.2 A7.5,7.5 0 0,1 14.8,7.2 L19,3 L20.5,9.5 C21,11.5 21,14.5 19.2,17.2 " +
+            "C17.5,19.8 14.8,21 12,21 C9.2,21 6.5,19.8 4.8,17.2 C3,14.5 3,11.5 3.5,9.5 Z " +
+            "M8.5,12.5 A1.2,1.2 0 1,0 8.5,14.9 A1.2,1.2 0 1,0 8.5,12.5 Z " +
+            "M15.5,12.5 A1.2,1.2 0 1,0 15.5,14.9 A1.2,1.2 0 1,0 15.5,12.5 Z " +
+            "M10.5,16.2 L13.5,16.2 L12,18 Z";
+
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool DestroyIcon(IntPtr hIcon);
 
@@ -37,6 +45,7 @@ namespace MicDog.UI.Tray
         public static Icon CreateOverlayReadyIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(34, 197, 94), isSlashed: false, showWarningBadge: false);
         public static Icon CreateOverlayMutedIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(239, 68, 68), isSlashed: true, showWarningBadge: false);
         public static Icon CreateOverlayNoMicIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(245, 158, 11), isSlashed: false, showWarningBadge: true);
+        public static Icon CreateDogModeIcon() => RenderDogVectorToIcon(WpfColor.FromRgb(56, 189, 248));
 
         public static (Icon ready, Icon muted, Icon noMic) CreateStateIcons(string? style)
         {
@@ -97,6 +106,33 @@ namespace MicDog.UI.Tray
                 dc.Pop();
             }
 
+            return RenderDrawingVisualToIcon(visual, size);
+        }
+
+        private static Icon RenderDogVectorToIcon(WpfColor dogColor)
+        {
+            const int size = 32;
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                var transform = new TransformGroup();
+                transform.Children.Add(new TranslateTransform(-12.0, -12.0));
+                transform.Children.Add(new ScaleTransform(1.38, 1.38));
+                transform.Children.Add(new TranslateTransform(16.0, 16.0));
+                dc.PushTransform(transform);
+
+                var brush = new SolidColorBrush(dogColor);
+                brush.Freeze();
+                var geometry = Geometry.Parse(DogModePathData);
+                dc.DrawGeometry(brush, null, geometry);
+                dc.Pop();
+            }
+
+            return RenderDrawingVisualToIcon(visual, size);
+        }
+
+        private static Icon RenderDrawingVisualToIcon(DrawingVisual visual, int size)
+        {
             var rtb = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(visual);
 

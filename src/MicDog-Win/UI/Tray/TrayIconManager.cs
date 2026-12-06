@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MicDog.Config;
+using MicDog.Core.Privacy;
 using MicDog.Core.Storage;
 
 namespace MicDog.UI.Tray
@@ -15,6 +16,7 @@ namespace MicDog.UI.Tray
         private Icon _readyIcon;
         private Icon _mutedIcon;
         private Icon _noMicIcon;
+        private Icon _dogModeIcon;
         private readonly Icon _recOnIcon;
         private readonly Icon _recOffIcon;
         private bool _blinkPhase;
@@ -24,6 +26,7 @@ namespace MicDog.UI.Tray
         private string _activeAppName = string.Empty;
 
         public event Action? ToggleMuteRequested;
+        public event Action<ProtectionMode>? ProtectionModeChanged;
         public event Action? OpenDashboardRequested;
         public event Action? ExitRequested;
         public event Action<string>? OverlayModeChanged;
@@ -34,10 +37,13 @@ namespace MicDog.UI.Tray
 
         private ToolStripMenuItem? _overlayVisibilityItem;
         private ToolStripMenuItem? _overlaySubMenu;
+        private ToolStripMenuItem? _quickModeSwitchItem;
+        private ToolStripMenuItem? _allowLastRequestItem;
 
         public TrayIconManager()
         {
             (_readyIcon, _mutedIcon, _noMicIcon) = CreateStateIcons();
+            _dogModeIcon = IconGenerator.CreateDogModeIcon();
             _recOnIcon = IconGenerator.CreateRecordingIcon(true);
             _recOffIcon = IconGenerator.CreateRecordingIcon(false);
 
@@ -114,8 +120,21 @@ namespace MicDog.UI.Tray
 
             var itemPad = new Padding(6, 4, 6, 4);
             var statusItem = new ToolStripMenuItem("✓ Mic Ready to Use") { Enabled = false, Padding = itemPad };
+            _allowLastRequestItem = new ToolStripMenuItem("✓ Allow (Once)", null, (s, e) => MicAccessPolicy.ApproveLastRequestedApp())
+            {
+                Padding = itemPad,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Visible = false
+            };
             var dashItem = new ToolStripMenuItem("⚙ Dashboard", null, (s, e) => OpenDashboardRequested?.Invoke()) { Padding = itemPad };
-            var muteItem = new ToolStripMenuItem("🔇 Mute All Mic", null, (s, e) => ToggleMuteRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
+            var muteItem = new ToolStripMenuItem("🔇 Global Mute", null, (s, e) => ToggleMuteRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
+            _quickModeSwitchItem = new ToolStripMenuItem("🐶 Switch to Dog Mode", null, (s, e) =>
+            {
+                bool currentlyDog = MicAccessPolicy.CurrentMode == ProtectionMode.DogMode ||
+                    (MicAccessPolicy.CurrentMode == ProtectionMode.GlobalMute &&
+                     string.Equals(UserSettingsManager.Current.LastNonMuteMode, ProtectionMode.DogMode.ToString(), StringComparison.OrdinalIgnoreCase));
+                ProtectionModeChanged?.Invoke(currentlyDog ? ProtectionMode.Normal : ProtectionMode.DogMode);
+            }) { Padding = itemPad };
 
             var overlaySubMenu = new ToolStripMenuItem("Screen Overlay") { Padding = itemPad };
             _overlaySubMenu = overlaySubMenu;
@@ -147,9 +166,11 @@ namespace MicDog.UI.Tray
             }) { Padding = itemPad, Visible = false };
 
             menu.Items.Add(statusItem);
+            menu.Items.Add(_allowLastRequestItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(dashItem);
             menu.Items.Add(muteItem);
+            menu.Items.Add(_quickModeSwitchItem);
             menu.Items.Add(_overlayVisibilityItem);
             menu.Items.Add(overlaySubMenu);
             menu.Items.Add(new ToolStripSeparator());
@@ -192,11 +213,14 @@ namespace MicDog.UI.Tray
             var oldNoMic = _noMicIcon;
 
             (_readyIcon, _mutedIcon, _noMicIcon) = CreateStateIcons();
+            var oldDog = _dogModeIcon;
+            _dogModeIcon = IconGenerator.CreateDogModeIcon();
             UpdateState(_isRecording, _isMuted, _micCount, _activeAppName);
 
             oldReady.Dispose();
             oldMuted.Dispose();
             oldNoMic.Dispose();
+            oldDog.Dispose();
         }
 
         public void ApplyTheme()
@@ -310,6 +334,18 @@ namespace MicDog.UI.Tray
                 _notifyIcon.Icon = _noMicIcon;
                 _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - No Mic Found (Disabled/Unplugged)");
             }
+            else if (MicAccessPolicy.CurrentMode == ProtectionMode.GlobalMute)
+            {
+                _blinkTimer.Stop();
+                _notifyIcon.Icon = _mutedIcon;
+                _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - Global Mute (Kill Switch)");
+            }
+            else if (MicAccessPolicy.CurrentMode == ProtectionMode.DogMode && (!_isRecording || _isMuted))
+            {
+                _blinkTimer.Stop();
+                _notifyIcon.Icon = _dogModeIcon;
+                _notifyIcon.Text = FormatTrayTooltip($"{AppConfig.DisplayName} - Dog Mode Active (Guard)");
+            }
             else if (_isMuted)
             {
                 _blinkTimer.Stop();
@@ -361,6 +397,18 @@ namespace MicDog.UI.Tray
                     statusItem.Text = "⚠ No Mic Detected";
                     statusItem.ForeColor = isDark ? Color.FromArgb(251, 191, 36) : Color.FromArgb(217, 119, 6);
                 }
+                else if (MicAccessPolicy.CurrentMode == ProtectionMode.GlobalMute)
+                {
+                    statusItem.Text = "⛔ Global Mute Active";
+                    statusItem.ForeColor = isDark ? Color.FromArgb(248, 113, 113) : Color.FromArgb(220, 38, 38);
+                }
+                else if (MicAccessPolicy.CurrentMode == ProtectionMode.DogMode)
+                {
+                    statusItem.Text = _isRecording && !_isMuted
+                        ? $"🔴 Dog Mode: {(_activeAppName.Length > 0 ? _activeAppName : "In Use")}"
+                        : "🐶 Dog Mode Active";
+                    statusItem.ForeColor = isDark ? Color.FromArgb(56, 189, 248) : Color.FromArgb(2, 132, 199);
+                }
                 else if (_isMuted)
                 {
                     statusItem.Text = "🔇 Mic Muted (Off)";
@@ -373,20 +421,45 @@ namespace MicDog.UI.Tray
                 }
                 else
                 {
-                    statusItem.Text = "✓ Mic Ready to Use";
+                    statusItem.Text = "✓ Normal Mode Active (Mic Ready)";
                     statusItem.ForeColor = isDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(22, 163, 74);
                 }
             }
 
-            if (_contextMenu.Items[3] is ToolStripMenuItem muteItem)
+            if (_allowLastRequestItem != null)
+            {
+                bool isDark = ResolveIsDarkTheme();
+                var lastReq = MicAccessPolicy.LastRequestedApp;
+                bool showRescue = MicAccessPolicy.CurrentMode == ProtectionMode.DogMode && lastReq != null;
+                _allowLastRequestItem.Visible = showRescue;
+                if (showRescue && lastReq != null)
+                {
+                    _allowLastRequestItem.Text = $"✓ Allow {lastReq.FriendlyName} (Once)";
+                    _allowLastRequestItem.ForeColor = isDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(22, 163, 74);
+                }
+            }
+
+            if (_contextMenu.Items[4] is ToolStripMenuItem muteItem)
             {
                 muteItem.Enabled = _micCount > 0;
                 string hk = string.IsNullOrWhiteSpace(UserSettingsManager.Current.MuteHotkey)
                     ? string.Empty
                     : $" ({UserSettingsManager.Current.MuteHotkey})";
+                bool isGlobalMute = MicAccessPolicy.CurrentMode == ProtectionMode.GlobalMute;
+                string restoreLabel = string.Equals(UserSettingsManager.Current.LastNonMuteMode, ProtectionMode.DogMode.ToString(), StringComparison.OrdinalIgnoreCase)
+                    ? "Dog Mode"
+                    : "Normal Mode";
                 muteItem.Text = _micCount == 0
                     ? "No Mic Available"
-                    : (_isMuted ? $"🔊 Unmute All Mic{hk}" : $"🔇 Mute All Mic{hk}");
+                    : (isGlobalMute ? $"🔊 Unmute (Restore {restoreLabel}){hk}" : $"🔇 Global Mute{hk}");
+            }
+
+            if (_quickModeSwitchItem != null)
+            {
+                bool isDog = MicAccessPolicy.CurrentMode == ProtectionMode.DogMode ||
+                    (MicAccessPolicy.CurrentMode == ProtectionMode.GlobalMute &&
+                     string.Equals(UserSettingsManager.Current.LastNonMuteMode, ProtectionMode.DogMode.ToString(), StringComparison.OrdinalIgnoreCase));
+                _quickModeSwitchItem.Text = isDog ? "🔔 Switch to Normal Mode" : "🐶 Switch to Dog Mode";
             }
 
             UpdateOverlaySubMenuChecks();
@@ -401,6 +474,7 @@ namespace MicDog.UI.Tray
             _readyIcon.Dispose();
             _mutedIcon.Dispose();
             _noMicIcon.Dispose();
+            _dogModeIcon.Dispose();
             _recOnIcon.Dispose();
             _recOffIcon.Dispose();
             _contextMenu.Dispose();

@@ -42,7 +42,24 @@
     "TrayBlinkMode": "PulseGlow",
     "IgnoreSoundSettings": true,
     "AutoCheckForUpdates": true,
-    "TrayIconStyle": "Minimal"
+    "TrayIconStyle": "Minimal",
+    "ProtectionMode": "Normal",
+    "OverlayAppBlockedRule": "AutoHide",
+    "MatchByAppName": true,
+    "KeepSessionAllowUntilAppExits": false,
+    "HasCompletedOnboarding": false
+  },
+  "Guard": {
+    "PromptTimeoutSeconds": 20,
+    "DenyCooldownSeconds": 60,
+    "BlockedAlertCooldownSeconds": 60,
+    "MaxPendingPrompts": 25,
+    "SystemIgnoredProcessNames": [
+      "audiodg.exe",
+      "svchost.exe",
+      "system",
+      "idle"
+    ]
   },
   "PrivacyLog": {
     "MaxRecords": 1000,

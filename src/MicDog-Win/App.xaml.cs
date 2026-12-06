@@ -30,10 +30,13 @@ namespace MicDog
         private WasapiDeviceManager? _deviceManager;
         private TrayIconManager? _trayManager;
         private MicHudWindow? _hudWindow;
+        private DogModePromptWindow? _dogPromptWindow;
         private DashboardWindow? _dashboardWindow;
         private IdleDetector? _idleDetector;
         private GlobalHotkeyManager? _hotkeyManager;
         private HashSet<int> _lastActivePids = new();
+        private ProtectionMode _lastProtectionMode = MicAccessPolicy.CurrentMode;
+        private bool _policyAppliedMute;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -100,6 +103,7 @@ namespace MicDog
 
             // Wire Tray Actions
             _trayManager.ToggleMuteRequested += OnToggleMute;
+            _trayManager.ProtectionModeChanged += mode => MicAccessPolicy.SetMode(mode);
             _trayManager.OpenDashboardRequested += ShowDashboard;
             _trayManager.ExitRequested += ExitApplication;
             _trayManager.OverlayModeChanged += mode => OnSettingsChanged();
@@ -120,8 +124,25 @@ namespace MicDog
             _hudWindow.OpenDashboardRequested += ShowDashboard;
             _hudWindow.OverlaySettingsChanged += OnSettingsChanged;
 
-            // Wire Audio Monitor
+            // Wire Audio Monitor & Policy Engine
+            _dogPromptWindow = new DogModePromptWindow();
+            _captureMonitor.ShouldForceMuteApp = MicAccessPolicy.ShouldForceMuteSession;
             _captureMonitor.StateChanged += OnCaptureStateChanged;
+            MicAccessPolicy.PendingPromptsChanged += () => Dispatcher.Invoke(() =>
+                _dogPromptWindow?.RefreshPrompts(MicAccessPolicy.GetPendingPrompts()));
+            MicAccessPolicy.BlockedAppDetected += app => Dispatcher.Invoke(() =>
+                _hudWindow?.ShowAppBlockedAlert(app));
+            MicAccessPolicy.PolicyChanged += () => Dispatcher.Invoke(() =>
+            {
+                bool modeChanged = MicAccessPolicy.CurrentMode != _lastProtectionMode;
+                if (_captureMonitor != null)
+                {
+                    MicAccessPolicy.ProcessActiveApps(_captureMonitor.CurrentActiveApplications);
+                }
+                EnforceProtectionModeAudioState();
+                _captureMonitor?.CheckCurrentState();
+                SyncState(forceOverlay: modeChanged);
+            });
             _captureMonitor.Start();
 
             // Wire Idle Detector
@@ -147,7 +168,14 @@ namespace MicDog
             IpcService.StartStateServer();
 
             // Initial State Sync
+            EnforceProtectionModeAudioState();
             SyncState();
+
+            if (!UserSettingsManager.Current.HasCompletedOnboarding)
+            {
+                var onboarding = new UI.Onboarding.OnboardingWindow();
+                onboarding.Show();
+            }
 
             if (UserSettingsManager.Current.AutoCheckForUpdates)
             {
@@ -185,7 +213,8 @@ namespace MicDog
         private void OnToggleMute()
         {
             if (_audioMuter == null) return;
-            bool isMuted = _audioMuter.ToggleMute();
+            var nextMode = MicAccessPolicy.ToggleGlobalMuteMode();
+            bool isMuted = nextMode == ProtectionMode.GlobalMute;
 
             if (UserSettingsManager.Current.EnableAudioFeedback)
             {
@@ -200,6 +229,8 @@ namespace MicDog
         {
             Dispatcher.Invoke(() =>
             {
+                MicAccessPolicy.ProcessActiveApps(e.ActiveApplications);
+                EnforceProtectionModeAudioState();
                 SyncState();
 
                 // Track and log Privacy History
@@ -228,6 +259,59 @@ namespace MicDog
             });
         }
 
+        private void EnforceProtectionModeAudioState()
+        {
+            if (_audioMuter == null || _captureMonitor == null) return;
+
+            var mode = MicAccessPolicy.CurrentMode;
+            bool modeChangedToNormal = mode == ProtectionMode.Normal && _lastProtectionMode != ProtectionMode.Normal;
+            _lastProtectionMode = mode;
+
+            var activeApps = _captureMonitor.CurrentActiveApplications;
+
+            if (mode == ProtectionMode.GlobalMute)
+            {
+                _policyAppliedMute = true;
+                if (!_audioMuter.IsMuted()) _audioMuter.SetMute(true);
+                return;
+            }
+
+            bool anyBlacklisted = activeApps.Any(a => MicAccessPolicy.Evaluate(a) == AppAccessDecision.BlockBlacklisted);
+            if (anyBlacklisted)
+            {
+                _policyAppliedMute = true;
+                if (!_audioMuter.IsMuted()) _audioMuter.SetMute(true);
+                return;
+            }
+
+            if (mode == ProtectionMode.Normal)
+            {
+                if (modeChangedToNormal || _policyAppliedMute)
+                {
+                    _policyAppliedMute = false;
+                    if (_audioMuter.IsMuted()) _audioMuter.SetMute(false);
+                }
+                return;
+            }
+
+            if (mode == ProtectionMode.DogMode)
+            {
+                bool anyPromptPending = activeApps.Any(a => MicAccessPolicy.Evaluate(a) == AppAccessDecision.PromptRequired);
+                bool anyAllowed = activeApps.Any(a =>
+                {
+                    var d = MicAccessPolicy.Evaluate(a);
+                    return d == AppAccessDecision.Allow || d == AppAccessDecision.AllowWhitelisted;
+                });
+
+                bool shouldMute = anyPromptPending || !anyAllowed;
+                _policyAppliedMute = shouldMute;
+                if (_audioMuter.IsMuted() != shouldMute)
+                {
+                    _audioMuter.SetMute(shouldMute);
+                }
+            }
+        }
+
         private void OnIdleTimeout()
         {
             Dispatcher.Invoke(() =>
@@ -254,7 +338,13 @@ namespace MicDog
             string activeApp = _captureMonitor.CurrentActiveApplications.FirstOrDefault()?.FriendlyName ?? string.Empty;
             string micDevice = _captureMonitor.CurrentMicrophoneDevice ?? "Microphone";
 
-            _trayManager.UpdateState(isRecording, isMuted, micCount, activeApp);
+            bool mutedOnlyByBlacklist = isMuted &&
+                                        MicAccessPolicy.CurrentMode == ProtectionMode.Normal &&
+                                        _captureMonitor.CurrentActiveApplications.Any(a => MicAccessPolicy.Evaluate(a) == AppAccessDecision.BlockBlacklisted);
+            bool trayMuted = isMuted && !mutedOnlyByBlacklist;
+            bool trayRecording = isRecording && !mutedOnlyByBlacklist;
+
+            _trayManager.UpdateState(trayRecording, trayMuted, micCount, activeApp);
             _hudWindow?.UpdateOverlayState(_captureMonitor.CurrentActiveApplications, micDevice, isMuted, micCount, forceOverlay);
             _dashboardWindow?.UpdateMuteState(isMuted);
 
@@ -308,6 +398,7 @@ namespace MicDog
             _trayManager?.ApplyTheme();
             _trayManager?.UpdateOverlaySubMenuChecks();
             _hudWindow?.RepositionIfVisible();
+            if (_dogPromptWindow?.IsVisible == true) _dogPromptWindow.PositionUsingOverlaySettings();
             _captureMonitor?.CheckCurrentState();
             SyncState(forceOverlay: true);
         }
@@ -340,6 +431,7 @@ namespace MicDog
         private void ExitApplication()
         {
             PrivacyHistoryManager.CloseAllActive();
+            _dogPromptWindow?.Close();
             _captureMonitor?.Dispose();
             _deviceManager?.Dispose();
             _audioMuter?.Dispose();

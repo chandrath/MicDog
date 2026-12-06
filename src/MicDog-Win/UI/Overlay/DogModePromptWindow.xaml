@@ -1,0 +1,35 @@
+<Window x:Class="MicDog.UI.Overlay.DogModePromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dog Mode Permission"
+        SizeToContent="WidthAndHeight"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize">
+    <Border x:Name="PromptCard" Background="#F0141724" BorderBrush="#38BDF8" BorderThickness="1.2" CornerRadius="18" Padding="12,7" Margin="16">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.45" Color="Black"/>
+        </Border.Effect>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Image x:Name="ImgAppIcon" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,8,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="TxtPromptTitle" Text="App wants to access mic" Foreground="White" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <Border x:Name="BadgeQueue" Background="#2638BDF8" CornerRadius="7" Padding="5,1" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed">
+                <TextBlock x:Name="TxtQueueCount" Text="1/2" Foreground="#38BDF8" FontSize="10.5" FontWeight="SemiBold"/>
+            </Border>
+
+            <Button x:Name="BtnAllow" Content="Allow" Click="OnAllowClicked"
+                    Background="#16A34A" Foreground="White" BorderThickness="0"
+                    Padding="9,4" Margin="0,0,5,0" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand"/>
+            <Button x:Name="BtnDeny" Content="Deny" Click="OnDenyClicked"
+                    Background="#475569" Foreground="White" BorderThickness="0"
+                    Padding="9,4" Margin="0,0,5,0" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand"/>
+            <Button x:Name="BtnGear" Content="⚙" Click="OnGearClicked"
+                    Background="Transparent" Foreground="#94A3B8" BorderThickness="0"
+                    Padding="5,2" FontSize="13" Cursor="Hand" ToolTip="More options (Always Allow / Blacklist)"/>
+        </StackPanel>
+    </Border>
+</Window>

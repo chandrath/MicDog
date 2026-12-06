@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -40,6 +41,14 @@ namespace MicDog.Core.Storage
         public bool IgnoreSoundSettings { get; set; } = true;
         public bool AutoCheckForUpdates { get; set; } = AppConfig.Defaults.AutoCheckForUpdates;
         public string TrayIconStyle { get; set; } = AppConfig.Defaults.TrayIconStyle;
+        public string ProtectionMode { get; set; } = AppConfig.Defaults.ProtectionMode;
+        public string LastNonMuteMode { get; set; } = AppConfig.Defaults.ProtectionMode;
+        public string OverlayAppBlockedRule { get; set; } = AppConfig.Defaults.OverlayAppBlockedRule;
+        public bool MatchByAppName { get; set; } = AppConfig.Defaults.MatchByAppName;
+        public bool KeepSessionAllowUntilAppExits { get; set; } = AppConfig.Defaults.KeepSessionAllowUntilAppExits;
+        public bool HasCompletedOnboarding { get; set; } = AppConfig.Defaults.HasCompletedOnboarding;
+        public List<string> WhitelistedApps { get; set; } = new();
+        public List<string> BlacklistedApps { get; set; } = new();
     }
 
     public static class UserSettingsManager

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
@@ -18,7 +19,23 @@ namespace MicDog.Config
         public string Description { get; set; } = "Real-time microphone usage monitor, privacy guard, and global mute manager for Windows.";
         public DevConfigIcons Icons { get; set; } = new();
         public DevConfigDefaultSettings DefaultSettings { get; set; } = new();
+        public DevConfigGuard Guard { get; set; } = new();
         public DevConfigPrivacyLog PrivacyLog { get; set; } = new();
+    }
+
+    public class DevConfigGuard
+    {
+        public int PromptTimeoutSeconds { get; set; } = 20;
+        public int DenyCooldownSeconds { get; set; } = 60;
+        public int BlockedAlertCooldownSeconds { get; set; } = 60;
+        public int MaxPendingPrompts { get; set; } = 25;
+        public List<string> SystemIgnoredProcessNames { get; set; } = new()
+        {
+            "audiodg.exe",
+            "svchost.exe",
+            "system",
+            "idle"
+        };
     }
 
     public class DevConfigPrivacyLog
@@ -61,6 +78,11 @@ namespace MicDog.Config
         public string TrayBlinkMode { get; set; } = "PulseGlow";
         public bool AutoCheckForUpdates { get; set; } = true;
         public string TrayIconStyle { get; set; } = "Minimal";
+        public string ProtectionMode { get; set; } = "Normal";
+        public string OverlayAppBlockedRule { get; set; } = "AutoHide";
+        public bool MatchByAppName { get; set; } = true;
+        public bool KeepSessionAllowUntilAppExits { get; set; } = false;
+        public bool HasCompletedOnboarding { get; set; } = false;
     }
 
     /// <summary>
@@ -108,6 +130,7 @@ namespace MicDog.Config
         public static string Description => _model.Description;
         public static DevConfigIcons Icons => _model.Icons;
         public static DevConfigDefaultSettings Defaults => _model.DefaultSettings;
+        public static DevConfigGuard Guard => _model.Guard;
         public static DevConfigPrivacyLog PrivacyLog => _model.PrivacyLog;
 
         /// <summary>

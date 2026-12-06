@@ -140,7 +140,18 @@
 
                 <!-- Quick Action Buttons -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnHeaderMute" Click="OnToggleMuteClicked" Padding="14,7" FontWeight="SemiBold" ToolTip="Toggle global microphone mute">
+                    <Button x:Name="BtnHeaderMode" Click="OnHeaderModeClicked" Padding="12,7" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Switch between Normal Mode and Dog Mode">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Viewbox Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path x:Name="HeaderModeNormalPath" Fill="#10B981" Data="M12,14 A3,3 0 0,0 15,11 V5 A3,3 0 0,0 9,5 V11 A3,3 0 0,0 12,14 Z M17,11 A5,5 0 0,1 7,11 H5 A7,7 0 0,0 11,17.92 V21 H13 V17.92 A7,7 0 0,0 19,11 H17 Z"/>
+                                    <Path x:Name="HeaderModeDogPath" Fill="#38BDF8" Visibility="Collapsed" Data="M5,3 L9.2,7.2 A7.5,7.5 0 0,1 14.8,7.2 L19,3 L20.5,9.5 C21,11.5 21,14.5 19.2,17.2 C17.5,19.8 14.8,21 12,21 C9.2,21 6.5,19.8 4.8,17.2 C3,14.5 3,11.5 3.5,9.5 Z"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock x:Name="TxtHeaderMode" Text="Normal Mode" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnHeaderMute" Click="OnToggleMuteClicked" Padding="14,7" FontWeight="SemiBold" ToolTip="Toggle Global Mute (Kill Switch)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Viewbox Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center">
                                 <Canvas Width="24" Height="24">
@@ -235,6 +246,67 @@
             <!-- VIEW 3: SETTINGS & TOOLS -->
             <ScrollViewer x:Name="ViewSettings" VerticalScrollBarVisibility="Auto" CanContentScroll="False" Visibility="Collapsed">
                 <StackPanel Margin="0,0,6,0">
+                    <!-- Protection Mode & App Rules Card -->
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <TextBlock Text="Protection Mode &amp; App Rules (Dog Mode)" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                <Button Content="ⓘ" Click="OnInfoIconClicked" Tag="Normal Mode: Monitors mic and blocks only Blacklist.&#x0a;Dog Mode: Blocks all apps by default and prompts Yes/No (except Whitelist/Blacklist).&#x0a;Global Mute: Hard-mutes mic for all apps."
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}" Padding="6,0" FontSize="13" Cursor="Hand" ToolTip="Click for mode details"/>
+                            </StackPanel>
+                            <Grid Margin="0,4,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Active Mode:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbProtectionMode" Grid.Column="1" Width="250" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Normal Mode (Notify Only)" Tag="Normal"/>
+                                    <ComboBoxItem Content="Dog Mode (Guard / Prompt)" Tag="DogMode"/>
+                                    <ComboBoxItem Content="Global Mute (Kill Switch)" Tag="GlobalMute"/>
+                                </ComboBox>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                                <CheckBox x:Name="ChkKeepSessionAllowUntilExit" Content="Keep temporary &quot;Allow&quot; active until app closes" VerticalAlignment="Center"/>
+                                <Button Content="ⓘ" Click="OnInfoIconClicked" Tag="Off (Strict Default): Revokes temporary 'Allow' as soon as the app stops using the mic.&#x0a;On: Keeps 'Allow' active until the application closes completely."
+                                        Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}" Padding="6,0" FontSize="13" Cursor="Hand" ToolTip="Click for details"/>
+                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <TextBlock Text="Whitelist (Auto-Allow)" FontWeight="SemiBold" FontSize="12" Foreground="#4ADE80" VerticalAlignment="Center"/>
+                                        <Button Content="ⓘ" Click="OnInfoIconClicked" Tag="Apps in Whitelist bypass Dog Mode prompts and automatically get mic access.&#x0a;• By Name (e.g. Discord.exe): Matches that .exe name anywhere (survives updates).&#x0a;• Exact .exe: Matches only that specific file location."
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}" Padding="5,0" FontSize="12" Cursor="Hand"/>
+                                    </StackPanel>
+                                    <Border Height="120" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="4" Margin="0,0,0,6">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="WhitelistContainer"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                    <Button Content="+ Add App ▾" Click="OnAddWhitelistPickerClicked" HorizontalAlignment="Left" Padding="10,5" FontSize="12"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <TextBlock Text="Blacklist (Always Block)" FontWeight="SemiBold" FontSize="12" Foreground="#F87171" VerticalAlignment="Center"/>
+                                        <Button Content="ⓘ" Click="OnInfoIconClicked" Tag="Apps in Blacklist are ALWAYS blocked in Normal and Dog Mode.&#x0a;• By Name (e.g. Discord.exe): Matches that .exe name anywhere (survives updates).&#x0a;• Exact .exe: Matches only that specific file location."
+                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextSecondaryBrush}" Padding="5,0" FontSize="12" Cursor="Hand"/>
+                                    </StackPanel>
+                                    <Border Height="120" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="4" Margin="0,0,0,6">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="BlacklistContainer"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                    <Button Content="+ Add App ▾" Click="OnAddBlacklistPickerClicked" HorizontalAlignment="Left" Padding="10,5" FontSize="12"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <!-- General & Appearance Card -->
                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,12">
                         <StackPanel>
@@ -277,9 +349,13 @@
                                         <Image x:Name="ImgPreviewMuted" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0"/>
                                         <TextBlock Text="Muted" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0" VerticalAlignment="Center">
                                         <Image x:Name="ImgPreviewNoMic" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0"/>
                                         <TextBlock Text="No Mic" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Image x:Name="ImgPreviewDogMode" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Dog Mode" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -357,6 +433,18 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="When No Device:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                 <ComboBox x:Name="CmbRuleNoDevice" Grid.Column="1" Width="210" HorizontalAlignment="Left">
+                                    <ComboBoxItem Content="Always Show" Tag="Always"/>
+                                    <ComboBoxItem Content="Auto-Hide" Tag="AutoHide"/>
+                                    <ComboBoxItem Content="Off (Hidden)" Tag="Off"/>
+                                </ComboBox>
+                            </Grid>
+                            <Grid Margin="0,4,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="When App Blocked:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <ComboBox x:Name="CmbRuleAppBlocked" Grid.Column="1" Width="210" HorizontalAlignment="Left" ToolTip="Show alert when a blacklisted app (e.g., Discord) tries to access the microphone.">
                                     <ComboBoxItem Content="Always Show" Tag="Always"/>
                                     <ComboBoxItem Content="Auto-Hide" Tag="AutoHide"/>
                                     <ComboBoxItem Content="Off (Hidden)" Tag="Off"/>

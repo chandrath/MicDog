@@ -476,9 +476,44 @@ namespace MicDog.UI.Dashboard
                     }
                 };
 
+                var ruleGearBtn = new WpfButton
+                {
+                    Content = "⚙",
+                    ToolTip = "Whitelist / Blacklist options",
+                    Padding = new Thickness(8, 4, 8, 4),
+                    FontSize = 12,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    Margin = new Thickness(4, 0, 0, 0)
+                };
+                ruleGearBtn.Click += (s, e) => ShowLiveSessionRulePopup(ruleGearBtn, app);
+
+                if (MicAccessPolicy.Evaluate(app) == AppAccessDecision.PromptRequired)
+                {
+                    var allowBtn = new WpfButton
+                    {
+                        Content = "✓ Allow",
+                        ToolTip = "Allow this app for the current session",
+                        Padding = new Thickness(8, 4, 8, 4),
+                        FontSize = 11,
+                        Background = new SolidColorBrush(WpfColor.FromArgb(35, 22, 163, 74)),
+                        BorderBrush = new SolidColorBrush(WpfColor.FromArgb(140, 22, 163, 74)),
+                        Foreground = new SolidColorBrush(WpfColor.FromRgb(74, 222, 128)),
+                        FontWeight = FontWeights.SemiBold,
+                        Cursor = System.Windows.Input.Cursors.Hand,
+                        Margin = new Thickness(0, 0, 4, 0)
+                    };
+                    allowBtn.Click += (s, e) =>
+                    {
+                        MicAccessPolicy.ApproveSession(app);
+                        RenderActiveSessions();
+                    };
+                    actionsPanel.Children.Add(allowBtn);
+                }
+
                 actionsPanel.Children.Add(muteBtn);
                 actionsPanel.Children.Add(openBtn);
                 actionsPanel.Children.Add(endBtn);
+                actionsPanel.Children.Add(ruleGearBtn);
 
                 Grid.SetColumn(icon, 0);
                 Grid.SetColumn(details, 1);
@@ -700,6 +735,10 @@ namespace MicDog.UI.Dashboard
             SelectComboBoxTag(CmbRuleMuted, s.OverlayMutedRule);
             SelectComboBoxTag(CmbRuleReady, s.OverlayReadyRule);
             SelectComboBoxTag(CmbRuleNoDevice, s.OverlayNoDeviceRule);
+            SelectComboBoxTag(CmbRuleAppBlocked, s.OverlayAppBlockedRule);
+            SelectComboBoxTag(CmbProtectionMode, s.ProtectionMode);
+            ChkKeepSessionAllowUntilExit.IsChecked = s.KeepSessionAllowUntilAppExits;
+            RefreshRuleLists();
             TxtOverlayAutoHideSec.Text = Math.Max(1, s.OverlayAutoHideSeconds).ToString();
             ChkLeftClickOpensDashboard.IsChecked = s.LeftClickOverlayOpensDashboard;
 
@@ -713,6 +752,7 @@ namespace MicDog.UI.Dashboard
             string style = (CmbTrayIconStyle.SelectedItem as ComboBoxItem)?.Tag as string ?? AppConfig.Defaults.TrayIconStyle;
             var (ready, muted, noMic) = MicDog.UI.Tray.IconGenerator.CreateStateIcons(style);
             using var rec = MicDog.UI.Tray.IconGenerator.CreateRecordingIcon(true);
+            using var dog = MicDog.UI.Tray.IconGenerator.CreateDogModeIcon();
             using (ready)
             using (muted)
             using (noMic)
@@ -721,7 +761,444 @@ namespace MicDog.UI.Dashboard
                 ImgPreviewRecording.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(rec);
                 ImgPreviewMuted.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(muted);
                 ImgPreviewNoMic.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(noMic);
+                ImgPreviewDogMode.Source = MicDog.UI.Tray.IconGenerator.ToImageSource(dog);
             }
+        }
+
+        private System.Windows.Controls.Primitives.Popup? _liveRulePopup;
+
+        private void ShowLiveSessionRulePopup(WpfButton anchor, AppProcessDetails app)
+        {
+            if (_liveRulePopup != null && _liveRulePopup.IsOpen)
+            {
+                _liveRulePopup.IsOpen = false;
+                if (_liveRulePopup.PlacementTarget == anchor) return;
+            }
+
+            string nameKey = MicAccessPolicy.ResolveAppKey(app, exactPath: false);
+            string exactKey = MicAccessPolicy.ResolveAppKey(app, exactPath: true);
+            bool hasDistinctExact = !string.IsNullOrWhiteSpace(app.ExecutablePath) &&
+                                    !string.Equals(nameKey, exactKey, StringComparison.OrdinalIgnoreCase);
+
+            var stack = new StackPanel();
+            if (MicAccessPolicy.IsWhitelisted(app))
+            {
+                stack.Children.Add(MakeDarkPopupBtn($"✕ Remove {nameKey} from Whitelist", WpfColor.FromRgb(248, 113, 113), () =>
+                {
+                    MicAccessPolicy.RemoveFromWhitelist(nameKey);
+                    if (hasDistinctExact) MicAccessPolicy.RemoveFromWhitelist(exactKey);
+                    RefreshRuleLists();
+                    RenderActiveSessions();
+                }));
+            }
+            else
+            {
+                stack.Children.Add(MakeDarkPopupBtn($"✓ Whitelist ({nameKey} — By Name)", WpfColor.FromRgb(74, 222, 128), () =>
+                {
+                    AddRuleAndRefresh(nameKey, isWhitelist: true);
+                    RenderActiveSessions();
+                }));
+                if (hasDistinctExact)
+                {
+                    stack.Children.Add(MakeDarkPopupBtn($"✓ Whitelist (Exact .exe)", WpfColor.FromRgb(74, 222, 128), () =>
+                    {
+                        AddRuleAndRefresh(exactKey, isWhitelist: true);
+                        RenderActiveSessions();
+                    }));
+                }
+            }
+
+            stack.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(WpfColor.FromArgb(40, 255, 255, 255)), Margin = new Thickness(4, 3, 4, 3) });
+
+            if (MicAccessPolicy.IsBlacklisted(app))
+            {
+                stack.Children.Add(MakeDarkPopupBtn($"✓ Remove {nameKey} from Blacklist", WpfColor.FromRgb(74, 222, 128), () =>
+                {
+                    MicAccessPolicy.RemoveFromBlacklist(nameKey);
+                    if (hasDistinctExact) MicAccessPolicy.RemoveFromBlacklist(exactKey);
+                    RefreshRuleLists();
+                    RenderActiveSessions();
+                }));
+            }
+            else
+            {
+                stack.Children.Add(MakeDarkPopupBtn($"✕ Blacklist ({nameKey} — By Name)", WpfColor.FromRgb(248, 113, 113), () =>
+                {
+                    MicAccessPolicy.AddToBlacklist(nameKey, app.ProcessId);
+                    RefreshRuleLists();
+                    RenderActiveSessions();
+                }));
+                if (hasDistinctExact)
+                {
+                    stack.Children.Add(MakeDarkPopupBtn($"✕ Blacklist (Exact .exe)", WpfColor.FromRgb(248, 113, 113), () =>
+                    {
+                        MicAccessPolicy.AddToBlacklist(exactKey, app.ProcessId);
+                        RefreshRuleLists();
+                        RenderActiveSessions();
+                    }));
+                }
+            }
+
+            var card = new Border
+            {
+                Background = new SolidColorBrush(WpfColor.FromArgb(248, 20, 23, 36)),
+                BorderBrush = new SolidColorBrush(WpfColor.FromRgb(56, 189, 248)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(6),
+                Child = stack
+            };
+
+            _liveRulePopup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = anchor,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                AllowsTransparency = true,
+                StaysOpen = false,
+                Child = card
+            };
+            _liveRulePopup.IsOpen = true;
+        }
+
+        private WpfButton MakeDarkPopupBtn(string text, WpfColor fgColor, Action onClick)
+        {
+            var normalBg = System.Windows.Media.Brushes.Transparent;
+            var hoverBg = new SolidColorBrush(WpfColor.FromArgb(28, 255, 255, 255));
+            var btn = new WpfButton
+            {
+                Content = text,
+                Foreground = new SolidColorBrush(fgColor),
+                Background = normalBg,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(10, 5, 12, 5),
+                HorizontalContentAlignment = WpfHorizontalAlignment.Left,
+                FontSize = 11.5,
+                FontWeight = FontWeights.Medium,
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            btn.MouseEnter += (s, e) => btn.Background = hoverBg;
+            btn.MouseLeave += (s, e) => btn.Background = normalBg;
+            btn.Click += (s, e) =>
+            {
+                if (_liveRulePopup != null) _liveRulePopup.IsOpen = false;
+                onClick();
+            };
+            return btn;
+        }
+
+        private void RefreshRuleLists()
+        {
+            if (WhitelistContainer == null || BlacklistContainer == null) return;
+            RenderRuleRows(WhitelistContainer, UserSettingsManager.Current.WhitelistedApps, isWhitelist: true);
+            RenderRuleRows(BlacklistContainer, UserSettingsManager.Current.BlacklistedApps, isWhitelist: false);
+        }
+
+        private void RenderRuleRows(StackPanel container, IReadOnlyList<string> entries, bool isWhitelist)
+        {
+            container.Children.Clear();
+            if (entries.Count == 0)
+            {
+                container.Children.Add(new TextBlock
+                {
+                    Text = isWhitelist ? "No whitelisted apps yet." : "No blacklisted apps yet.",
+                    FontSize = 11.5,
+                    Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
+                    Margin = new Thickness(6, 6, 6, 6)
+                });
+                return;
+            }
+
+            foreach (string entry in entries)
+            {
+                bool isExact = entry.Contains('\\') || entry.Contains('/');
+                string displayName = isExact ? System.IO.Path.GetFileName(entry) : entry;
+                string? folderPath = isExact ? System.IO.Path.GetDirectoryName(entry) : null;
+
+                var row = new Grid { Margin = new Thickness(3, 3, 3, 3) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 6, 0) };
+                textStack.Children.Add(new TextBlock
+                {
+                    Text = displayName,
+                    ToolTip = entry,
+                    FontSize = 12,
+                    FontWeight = FontWeights.Medium,
+                    Foreground = (WpfBrush)FindResource("TextPrimaryBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                if (!string.IsNullOrWhiteSpace(folderPath))
+                {
+                    textStack.Children.Add(new TextBlock
+                    {
+                        Text = $"📁 {folderPath}",
+                        ToolTip = entry,
+                        FontSize = 10,
+                        Foreground = (WpfBrush)FindResource("TextSecondaryBrush"),
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                }
+
+                var badge = new Border
+                {
+                    Background = new SolidColorBrush(isExact ? WpfColor.FromArgb(30, 245, 158, 11) : WpfColor.FromArgb(30, 56, 189, 248)),
+                    CornerRadius = new CornerRadius(5),
+                    Padding = new Thickness(6, 2, 6, 2),
+                    Margin = new Thickness(0, 0, 6, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = isExact ? $"Only this exact .exe: {entry}" : "Matches this .exe name anywhere",
+                    Child = new TextBlock
+                    {
+                        Text = isExact ? "Exact .exe" : "By Name",
+                        FontSize = 10,
+                        Foreground = new SolidColorBrush(isExact ? WpfColor.FromRgb(251, 191, 36) : WpfColor.FromRgb(56, 189, 248))
+                    }
+                };
+
+                var delBtn = new WpfButton
+                {
+                    Content = "✕",
+                    FontSize = 10.5,
+                    Padding = new Thickness(6, 2, 6, 2),
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Foreground = new SolidColorBrush(WpfColor.FromRgb(248, 113, 113)),
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = $"Remove {displayName}"
+                };
+                delBtn.Click += (s, e) =>
+                {
+                    if (isWhitelist) MicAccessPolicy.RemoveFromWhitelist(entry);
+                    else MicAccessPolicy.RemoveFromBlacklist(entry);
+                    RefreshRuleLists();
+                    SettingsChanged?.Invoke();
+                };
+
+                Grid.SetColumn(textStack, 0);
+                Grid.SetColumn(badge, 1);
+                Grid.SetColumn(delBtn, 2);
+                row.Children.Add(textStack);
+                row.Children.Add(badge);
+                row.Children.Add(delBtn);
+                container.Children.Add(row);
+            }
+        }
+
+        private System.Windows.Controls.Primitives.Popup? _appPickerPopup;
+
+        private void OnAddWhitelistPickerClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is WpfButton btn) ShowAddAppPicker(btn, isWhitelist: true);
+        }
+
+        private void OnAddBlacklistPickerClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is WpfButton btn) ShowAddAppPicker(btn, isWhitelist: false);
+        }
+
+        private void ShowAddAppPicker(WpfButton anchor, bool isWhitelist)
+        {
+            if (_appPickerPopup != null && _appPickerPopup.IsOpen)
+            {
+                _appPickerPopup.IsOpen = false;
+                if (_appPickerPopup.PlacementTarget == anchor) return;
+            }
+
+            var root = new StackPanel();
+            root.Children.Add(new TextBlock
+            {
+                Text = isWhitelist ? "Add to Whitelist (Recent Mic Apps)" : "Add to Blacklist (Recent Mic Apps)",
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12.5,
+                Foreground = new SolidColorBrush(WpfColor.FromRgb(56, 189, 248)),
+                Margin = new Thickness(4, 2, 4, 8)
+            });
+
+            var recentApps = PrivacyHistoryManager.GetAllEntries()
+                .Where(e => !string.IsNullOrWhiteSpace(e.ExecutablePath))
+                .GroupBy(e => e.ExecutablePath, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .Take(8)
+                .ToList();
+
+            var listPanel = new StackPanel();
+            if (recentApps.Count == 0)
+            {
+                listPanel.Children.Add(new TextBlock
+                {
+                    Text = "No recent mic apps recorded yet. Use Browse below.",
+                    FontSize = 11.5,
+                    Foreground = new SolidColorBrush(WpfColor.FromRgb(148, 163, 184)),
+                    Margin = new Thickness(4, 4, 4, 8)
+                });
+            }
+            else
+            {
+                foreach (var item in recentApps)
+                {
+                    string exeName = System.IO.Path.GetFileName(item.ExecutablePath);
+                    var rGrid = new Grid { Margin = new Thickness(2, 2, 2, 4) };
+                    rGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    rGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    rGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    var info = new StackPanel { Margin = new Thickness(2, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+                    info.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(item.AppName) ? exeName : item.AppName, Foreground = System.Windows.Media.Brushes.White, FontSize = 12, FontWeight = FontWeights.Medium });
+                    info.Children.Add(new TextBlock { Text = item.ExecutablePath, Foreground = new SolidColorBrush(WpfColor.FromRgb(148, 163, 184)), FontSize = 10, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210, ToolTip = item.ExecutablePath });
+
+                    var btnAny = new WpfButton { Content = "By Name", Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(0, 0, 4, 0), FontSize = 10.5, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = $"Match {exeName} anywhere (survives updates)" };
+                    btnAny.Click += (s, args) =>
+                    {
+                        AddRuleAndRefresh(exeName, isWhitelist);
+                        if (_appPickerPopup != null) _appPickerPopup.IsOpen = false;
+                    };
+
+                    var btnExact = new WpfButton { Content = "Exact .exe", Padding = new Thickness(7, 3, 7, 3), FontSize = 10.5, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = $"Match only {item.ExecutablePath}" };
+                    btnExact.Click += (s, args) =>
+                    {
+                        AddRuleAndRefresh(item.ExecutablePath, isWhitelist);
+                        if (_appPickerPopup != null) _appPickerPopup.IsOpen = false;
+                    };
+
+                    Grid.SetColumn(info, 0);
+                    Grid.SetColumn(btnAny, 1);
+                    Grid.SetColumn(btnExact, 2);
+                    rGrid.Children.Add(info);
+                    rGrid.Children.Add(btnAny);
+                    rGrid.Children.Add(btnExact);
+                    listPanel.Children.Add(rGrid);
+                }
+            }
+
+            root.Children.Add(new ScrollViewer { MaxHeight = 200, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = listPanel });
+            root.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(WpfColor.FromArgb(40, 255, 255, 255)), Margin = new Thickness(2, 6, 2, 6) });
+
+            var footer = new Grid();
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var browseExact = new WpfButton { Content = "📁 Browse .exe...", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(0, 0, 8, 0), FontSize = 11, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "Pick a specific .exe file (Exact .exe)" };
+            browseExact.Click += (s, args) =>
+            {
+                if (_appPickerPopup != null) _appPickerPopup.IsOpen = false;
+                string picked = BrowseForAppKey("Select Application (.exe)", exactPath: true);
+                if (!string.IsNullOrEmpty(picked)) AddRuleAndRefresh(picked, isWhitelist);
+            };
+
+            var nameInput = new System.Windows.Controls.TextBox
+            {
+                Background = new SolidColorBrush(WpfColor.FromRgb(30, 35, 52)),
+                Foreground = System.Windows.Media.Brushes.White,
+                BorderBrush = new SolidColorBrush(WpfColor.FromRgb(71, 85, 105)),
+                Padding = new Thickness(6, 4, 6, 4),
+                Margin = new Thickness(0, 0, 4, 0),
+                FontSize = 11,
+                ToolTip = "Type .exe name (e.g. Discord.exe)"
+            };
+            var addByNameBtn = new WpfButton { Content = "Add By Name", Padding = new Thickness(8, 4, 8, 4), FontSize = 11, Cursor = System.Windows.Input.Cursors.Hand };
+            addByNameBtn.Click += (s, args) =>
+            {
+                string val = nameInput.Text.Trim().Trim('"');
+                if (string.IsNullOrEmpty(val)) return;
+                if (val.Contains('\\') || val.Contains('/')) val = System.IO.Path.GetFileName(val);
+                if (!val.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) val += ".exe";
+                AddRuleAndRefresh(val, isWhitelist);
+                if (_appPickerPopup != null) _appPickerPopup.IsOpen = false;
+            };
+
+            Grid.SetColumn(browseExact, 0);
+            Grid.SetColumn(nameInput, 1);
+            Grid.SetColumn(addByNameBtn, 2);
+            footer.Children.Add(browseExact);
+            footer.Children.Add(nameInput);
+            footer.Children.Add(addByNameBtn);
+            root.Children.Add(footer);
+
+            var card = new Border
+            {
+                Background = new SolidColorBrush(WpfColor.FromArgb(248, 20, 23, 36)),
+                BorderBrush = new SolidColorBrush(WpfColor.FromRgb(56, 189, 248)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(10),
+                Width = 410,
+                Child = root
+            };
+
+            _appPickerPopup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = anchor,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                AllowsTransparency = true,
+                StaysOpen = false,
+                Child = card
+            };
+            _appPickerPopup.IsOpen = true;
+        }
+
+        private void AddRuleAndRefresh(string rule, bool isWhitelist)
+        {
+            if (isWhitelist) MicAccessPolicy.AddToWhitelist(rule);
+            else MicAccessPolicy.AddToBlacklist(rule);
+            RefreshRuleLists();
+            SettingsChanged?.Invoke();
+        }
+
+        private static string BrowseForAppKey(string title, bool exactPath)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = title,
+                Filter = "Applications (*.exe)|*.exe|All files (*.*)|*.*",
+                CheckFileExists = true
+            };
+            if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.FileName))
+                return string.Empty;
+
+            return exactPath ? dlg.FileName : System.IO.Path.GetFileName(dlg.FileName);
+        }
+
+        private System.Windows.Controls.Primitives.Popup? _infoPopup;
+
+        private void OnInfoIconClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is not WpfButton btn || btn.Tag is not string infoText) return;
+            if (_infoPopup != null && _infoPopup.IsOpen)
+            {
+                _infoPopup.IsOpen = false;
+                if (_infoPopup.PlacementTarget == btn) return;
+            }
+
+            var card = new Border
+            {
+                Background = new SolidColorBrush(WpfColor.FromArgb(245, 20, 23, 36)),
+                BorderBrush = new SolidColorBrush(WpfColor.FromRgb(56, 189, 248)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12, 9, 12, 9),
+                MaxWidth = 340,
+                Child = new TextBlock
+                {
+                    Text = infoText,
+                    Foreground = System.Windows.Media.Brushes.White,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    LineHeight = 18
+                }
+            };
+
+            _infoPopup = new System.Windows.Controls.Primitives.Popup
+            {
+                PlacementTarget = btn,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                AllowsTransparency = true,
+                StaysOpen = false,
+                Child = card
+            };
+            _infoPopup.IsOpen = true;
         }
 
         private static void SelectComboBoxTag(System.Windows.Controls.ComboBox combo, string? tagValue)
@@ -743,6 +1220,13 @@ namespace MicDog.UI.Dashboard
             if (CmbRuleMuted.SelectedItem is ComboBoxItem r2 && r2.Tag is string muteRule) s.OverlayMutedRule = muteRule;
             if (CmbRuleReady.SelectedItem is ComboBoxItem r3 && r3.Tag is string readyRule) s.OverlayReadyRule = readyRule;
             if (CmbRuleNoDevice.SelectedItem is ComboBoxItem r4 && r4.Tag is string noDevRule) s.OverlayNoDeviceRule = noDevRule;
+            if (CmbRuleAppBlocked.SelectedItem is ComboBoxItem r5 && r5.Tag is string blkRule) s.OverlayAppBlockedRule = blkRule;
+            if (CmbProtectionMode.SelectedItem is ComboBoxItem pm && pm.Tag is string modeStr &&
+                Enum.TryParse<ProtectionMode>(modeStr, true, out var parsedMode))
+            {
+                MicAccessPolicy.SetMode(parsedMode);
+            }
+            s.KeepSessionAllowUntilAppExits = ChkKeepSessionAllowUntilExit.IsChecked == true;
 
             if (int.TryParse(TxtOverlayAutoHideSec.Text, out int sec) && sec >= 1)
             {
@@ -751,7 +1235,8 @@ namespace MicDog.UI.Dashboard
             }
 
             bool allOff = s.OverlayRecordingRule == "Off" && s.OverlayMutedRule == "Off" &&
-                          s.OverlayReadyRule == "Off" && s.OverlayNoDeviceRule == "Off";
+                          s.OverlayReadyRule == "Off" && s.OverlayNoDeviceRule == "Off" &&
+                          s.OverlayAppBlockedRule == "Off";
             s.EnableOverlay = !allOff;
             if (allOff) s.OverlayMode = "Disabled";
             else if (s.OverlayMode == "Disabled") s.OverlayMode = "Persistent";
@@ -911,11 +1396,47 @@ namespace MicDog.UI.Dashboard
             base.OnPreviewKeyDown(e);
         }
 
+        private void OnHeaderModeClicked(object sender, RoutedEventArgs e)
+        {
+            var next = MicAccessPolicy.CurrentMode == ProtectionMode.DogMode
+                ? ProtectionMode.Normal
+                : ProtectionMode.DogMode;
+            MicAccessPolicy.SetMode(next);
+            SelectComboBoxTag(CmbProtectionMode, next.ToString());
+        }
+
         public void UpdateMuteState(bool isMuted)
         {
             Dispatcher.Invoke(() =>
             {
-                if (isMuted)
+                var mode = MicAccessPolicy.CurrentMode;
+                bool isDog = mode == ProtectionMode.DogMode;
+                bool isGlobalMute = mode == ProtectionMode.GlobalMute;
+
+                if (isDog)
+                {
+                    var sky = new SolidColorBrush(WpfColor.FromRgb(56, 189, 248));
+                    BtnHeaderMode.Background = new SolidColorBrush(WpfColor.FromArgb(30, 56, 189, 248));
+                    BtnHeaderMode.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(140, 56, 189, 248));
+                    BtnHeaderMode.Foreground = sky;
+                    HeaderModeNormalPath.Visibility = Visibility.Collapsed;
+                    HeaderModeDogPath.Visibility = Visibility.Visible;
+                    TxtHeaderMode.Text = "Dog Mode";
+                }
+                else
+                {
+                    var green = new SolidColorBrush(WpfColor.FromRgb(16, 185, 129));
+                    BtnHeaderMode.Background = new SolidColorBrush(WpfColor.FromArgb(24, 16, 185, 129));
+                    BtnHeaderMode.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(110, 16, 185, 129));
+                    BtnHeaderMode.Foreground = green;
+                    HeaderModeNormalPath.Visibility = Visibility.Visible;
+                    HeaderModeDogPath.Visibility = Visibility.Collapsed;
+                    TxtHeaderMode.Text = "Normal Mode";
+                }
+
+                SelectComboBoxTag(CmbProtectionMode, mode.ToString());
+
+                if (isGlobalMute || isMuted)
                 {
                     var red = new SolidColorBrush(WpfColor.FromRgb(239, 68, 68));
                     BtnHeaderMute.Background = new SolidColorBrush(WpfColor.FromArgb(35, 239, 68, 68));
@@ -923,8 +1444,8 @@ namespace MicDog.UI.Dashboard
                     BtnHeaderMute.Foreground = red;
                     HeaderMuteMicPath.Fill = red;
                     HeaderMuteMicSlash.Visibility = Visibility.Visible;
-                    TxtHeaderMute.Text = "Mic Muted";
-                    BtnHeaderMute.ToolTip = "Microphone is muted — Click to unmute";
+                    TxtHeaderMute.Text = isGlobalMute ? "Global Mute" : "Mic Muted";
+                    BtnHeaderMute.ToolTip = isGlobalMute ? "Global Mute active — Click to restore mode" : "Microphone is muted — Click to unmute";
                 }
                 else
                 {

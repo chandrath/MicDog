@@ -20,6 +20,7 @@ using WpfSeparator = System.Windows.Controls.Separator;
 using WpfHorizontalAlignment = System.Windows.HorizontalAlignment;
 using WpfVerticalAlignment = System.Windows.VerticalAlignment;
 using MicDog.Core.Audio;
+using MicDog.Core.Privacy;
 using MicDog.Core.Storage;
 using MicDog.UI.About;
 using MicDog.UI.Theme;
@@ -78,6 +79,8 @@ namespace MicDog.UI.Overlay
         private bool _isCurrentlyMuted;
         private OverlayMicState _currentState = OverlayMicState.Ready;
         private OverlayMicState? _lastEvaluatedState;
+        private string? _blockedAlertAppName;
+        private DateTime _blockedAlertExpiresUtc = DateTime.MinValue;
         private bool _isDismissedByUser;
         private AboutWindow? _aboutWindow;
 
@@ -448,6 +451,15 @@ namespace MicDog.UI.Overlay
                     return;
                 }
 
+                if (!string.IsNullOrEmpty(_blockedAlertAppName))
+                {
+                    if (DateTime.UtcNow < _blockedAlertExpiresUtc && !forceShow)
+                    {
+                        return;
+                    }
+                    _blockedAlertAppName = null;
+                }
+
                 OverlayMicState nextState = micCount <= 0
                     ? OverlayMicState.NoDevice
                     : (isMuted ? OverlayMicState.Muted : (apps.Count > 0 ? OverlayMicState.Recording : OverlayMicState.Ready));
@@ -490,9 +502,11 @@ namespace MicDog.UI.Overlay
                     return;
                 }
 
-                // Avoid popping up "Mic Ready" on initial boot or right after Recording ends when set to AutoHide
-                if (!forceShow && nextState == OverlayMicState.Ready && string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase)
-                    && (isInitial || prevState == OverlayMicState.Recording))
+                // Avoid popping up "Mic Ready" or "Dog Mode Active" on initial boot or right after Recording ends when set to AutoHide
+                bool suppressIdleAfterRec =
+                    (nextState == OverlayMicState.Ready && (isInitial || prevState == OverlayMicState.Recording)) ||
+                    (nextState == OverlayMicState.Muted && MicAccessPolicy.CurrentMode == ProtectionMode.DogMode && prevState == OverlayMicState.Recording);
+                if (!forceShow && suppressIdleAfterRec && string.Equals(rule, "AutoHide", StringComparison.OrdinalIgnoreCase))
                 {
                     if (IsVisible) HideNotification();
                     return;
@@ -510,6 +524,7 @@ namespace MicDog.UI.Overlay
                         BuildIconRail();
                         UpdateVisualState(isMuted);
                         PositionOverlay();
+                        HudLayoutHelper.EnsureTopMost(this);
                         return;
                     }
                 }
@@ -562,6 +577,7 @@ namespace MicDog.UI.Overlay
                 PositionOverlay();
                 _isDismissedByUser = false;
                 Show();
+                HudLayoutHelper.EnsureTopMost(this);
 
                 _fadeIn?.Begin(HudCard);
 
@@ -571,6 +587,25 @@ namespace MicDog.UI.Overlay
                     _dismissTimer.Start();
                 }
             });
+        }
+
+        public void ShowAppBlockedAlert(AppProcessDetails app)
+        {
+            string rule = UserSettingsManager.Current.OverlayAppBlockedRule;
+            if (string.Equals(rule, "Off", StringComparison.OrdinalIgnoreCase)) return;
+
+            bool isAlways = string.Equals(rule, "Always", StringComparison.OrdinalIgnoreCase);
+            int durationMs = Math.Max(1, UserSettingsManager.Current.OverlayAutoHideSeconds) * 1000;
+            _isDismissedByUser = false;
+            _blockedAlertAppName = app.FriendlyName;
+            _blockedAlertExpiresUtc = isAlways ? DateTime.MaxValue : DateTime.UtcNow.AddMilliseconds(durationMs);
+
+            ShowNotification(
+                new List<AppProcessDetails> { app },
+                "Mic access was blocked",
+                isMuted: true,
+                overlayMode: isAlways ? "Persistent" : "AutoDismiss",
+                displayDurationMs: durationMs);
         }
 
         private void BuildIconRail()
@@ -608,6 +643,20 @@ namespace MicDog.UI.Overlay
                 img.Margin = new Thickness(0);
                 img.ToolTip = null;
                 IconRail.Children.Add(iconHitSlot);
+
+                if (MicAccessPolicy.CurrentMode == ProtectionMode.DogMode && MicAccessPolicy.IsWhitelisted(app))
+                {
+                    IconRail.Children.Add(new TextBlock
+                    {
+                        Text = "✓",
+                        FontSize = 11,
+                        FontWeight = FontWeights.Bold,
+                        Foreground = new SolidColorBrush(MediaColor.FromRgb(74, 222, 128)),
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                        Margin = new Thickness(-6, 0, 4, 0),
+                        ToolTip = $"{app.FriendlyName} is Whitelisted (Auto-Allowed in Dog Mode)"
+                    });
+                }
             }
 
             if (_currentApps.Count > 3)
@@ -653,6 +702,7 @@ namespace MicDog.UI.Overlay
             if (_currentState == OverlayMicState.NoDevice)
             {
                 StatusTallyPanel.Visibility = Visibility.Collapsed;
+                StatusDogIcon.Visibility = Visibility.Collapsed;
                 StatusMicIcon.Visibility = Visibility.Visible;
                 StatusMicPath.Fill = new SolidColorBrush(MediaColor.FromRgb(245, 158, 11));
                 StatusMicSlash.Visibility = Visibility.Collapsed;
@@ -679,18 +729,79 @@ namespace MicDog.UI.Overlay
                     BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
                 }
             }
+            else if (!string.IsNullOrEmpty(_blockedAlertAppName) && DateTime.UtcNow < _blockedAlertExpiresUtc)
+            {
+                StatusTallyPanel.Visibility = Visibility.Collapsed;
+                StatusDogIcon.Visibility = Visibility.Collapsed;
+                StatusMicIcon.Visibility = Visibility.Visible;
+                var redBrush = new SolidColorBrush(MediaColor.FromRgb(239, 68, 68));
+                StatusMicPath.Fill = redBrush;
+                StatusMicSlash.Visibility = Visibility.Visible;
+                StatusNoDeviceBadge.Visibility = Visibility.Collapsed;
+                if (IconRail.Children.Count > 0) IconRail.Visibility = Visibility.Visible;
+
+                TxtAppName.Text = $"⛔ {_blockedAlertAppName} is Blacklisted";
+                TxtStatus.Text = "Mic access was blocked";
+                HudCard.ToolTip = $"{_blockedAlertAppName} is blacklisted — Click to view Dashboard";
+
+                if (isLight)
+                {
+                    CardBgBrush.Color = MediaColor.FromArgb(245, 254, 242, 242);
+                    HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(120, 248, 113, 113));
+                    TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(220, 38, 38));
+                    TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(153, 27, 27));
+                    BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                }
+                else
+                {
+                    CardBgBrush.Color = MediaColor.FromArgb(220, 24, 14, 20);
+                    HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(70, 248, 113, 113));
+                    TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(248, 113, 113));
+                    TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                    BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                }
+            }
+            else if (isMuted && MicAccessPolicy.CurrentMode == ProtectionMode.DogMode && _currentApps.Count == 0)
+            {
+                StatusTallyPanel.Visibility = Visibility.Collapsed;
+                StatusMicIcon.Visibility = Visibility.Collapsed;
+                StatusDogIcon.Visibility = Visibility.Visible;
+
+                TxtAppName.Text = "Dog Mode Active";
+                TxtStatus.Text = "Guarding mic (Ask on access)";
+                HudCard.ToolTip = "Dog Mode Active — Click to view Dashboard";
+
+                if (isLight)
+                {
+                    CardBgBrush.Color = MediaColor.FromArgb(245, 240, 249, 255);
+                    HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(130, 56, 189, 248));
+                    TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(2, 132, 199));
+                    TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(3, 105, 161));
+                    BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                }
+                else
+                {
+                    CardBgBrush.Color = MediaColor.FromArgb(220, 14, 20, 32);
+                    HudCard.BorderBrush = new SolidColorBrush(MediaColor.FromArgb(95, 56, 189, 248));
+                    TxtAppName.Foreground = new SolidColorBrush(MediaColor.FromRgb(56, 189, 248));
+                    TxtStatus.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                    BtnDismiss.Foreground = new SolidColorBrush(MediaColor.FromRgb(148, 163, 184));
+                }
+            }
             else if (isMuted)
             {
                 StatusTallyPanel.Visibility = Visibility.Collapsed;
+                StatusDogIcon.Visibility = Visibility.Collapsed;
                 StatusMicIcon.Visibility = Visibility.Visible;
                 var redBrush = new SolidColorBrush(MediaColor.FromRgb(239, 68, 68));
                 StatusMicPath.Fill = redBrush;
                 StatusMicSlash.Visibility = Visibility.Visible;
                 StatusNoDeviceBadge.Visibility = Visibility.Collapsed;
 
-                TxtAppName.Text = "Mic Muted";
+                bool isGlobalMute = MicAccessPolicy.CurrentMode == ProtectionMode.GlobalMute;
+                TxtAppName.Text = isGlobalMute ? "Global Mute" : "Mic Muted";
                 TxtStatus.Text = "Capture blocked";
-                HudCard.ToolTip = "Mic Muted — Click to view Dashboard";
+                HudCard.ToolTip = isGlobalMute ? "Global Mute Active — Click to view Dashboard" : "Mic Muted — Click to view Dashboard";
 
                 if (isLight)
                 {
@@ -711,6 +822,7 @@ namespace MicDog.UI.Overlay
             }
             else
             {
+                StatusDogIcon.Visibility = Visibility.Collapsed;
                 bool isRecordingApp = _currentApps.Count > 0;
                 if (isRecordingApp)
                 {

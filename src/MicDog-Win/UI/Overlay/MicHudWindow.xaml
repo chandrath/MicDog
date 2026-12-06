@@ -124,6 +124,13 @@
                     </Grid>
                 </Grid>
 
+                <!-- Large 24x24 Vector Dog Mode SVG (Blue = Dog Mode Guard Active) -->
+                <Viewbox x:Name="StatusDogIcon" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Canvas Width="24" Height="24">
+                        <Path Fill="#38BDF8" Data="M5,3 L9.2,7.2 A7.5,7.5 0 0,1 14.8,7.2 L19,3 L20.5,9.5 C21,11.5 21,14.5 19.2,17.2 C17.5,19.8 14.8,21 12,21 C9.2,21 6.5,19.8 4.8,17.2 C3,14.5 3,11.5 3.5,9.5 Z M8.5,12.5 A1.2,1.2 0 1,0 8.5,14.9 A1.2,1.2 0 1,0 8.5,12.5 Z M15.5,12.5 A1.2,1.2 0 1,0 15.5,14.9 A1.2,1.2 0 1,0 15.5,12.5 Z M10.5,16.2 L13.5,16.2 L12,18 Z"/>
+                    </Canvas>
+                </Viewbox>
+
                 <!-- Large 24x24 Vector Microphone SVG (Green = Ready, Red Slashed = Muted, Amber ! = No Device) -->
                 <Viewbox x:Name="StatusMicIcon" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
                     <Canvas Width="24" Height="24">
