@@ -117,11 +117,11 @@ namespace MicDog.UI.Overlay
 
             var item = _currentPrompt;
             var stack = new StackPanel();
-            stack.Children.Add(MakePopupOption($"✓  Always Allow ({item.AppKey})", WpfColor.FromRgb(74, 222, 128), () =>
+            stack.Children.Add(MakePopupOption($"✓  Always Allow ({item.AppKey})?", WpfColor.FromRgb(74, 222, 128), () =>
             {
                 MicAccessPolicy.ApproveWhitelist(item.App);
             }));
-            stack.Children.Add(MakePopupOption($"✕  Blacklist ({item.AppKey})", WpfColor.FromRgb(248, 113, 113), () =>
+            stack.Children.Add(MakePopupOption($"✕  Blacklist ({item.AppKey})?", WpfColor.FromRgb(248, 113, 113), () =>
             {
                 MicAccessPolicy.AddToBlacklist(item.AppKey, item.App.ProcessId);
             }));
