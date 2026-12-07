@@ -357,7 +357,8 @@ namespace MicDog
                 IsMuted = isMuted,
                 MicCount = micCount,
                 ActiveApp = activeApp,
-                MicrophoneDevice = micDevice
+                MicrophoneDevice = micDevice,
+                ProtectionMode = MicAccessPolicy.CurrentMode.ToString()
             });
         }
 

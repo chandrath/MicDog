@@ -481,15 +481,21 @@ public static class Program
             imgKey = "status_nomic";
             title = "NO MIC";
         }
-        else if (_lastState.IsMuted)
+        else if (_lastState.IsInUse && !_lastState.IsMuted)
+        {
+            imgKey = _blinkPhase ? "status_recording" : "status_recording_dim";
+            title = "MIC ON";
+        }
+        else if (string.Equals(_lastState.ProtectionMode, "GlobalMute", StringComparison.OrdinalIgnoreCase) ||
+                 (!string.Equals(_lastState.ProtectionMode, "DogMode", StringComparison.OrdinalIgnoreCase) && _lastState.IsMuted))
         {
             imgKey = "status_muted";
             title = "MUTED";
         }
-        else if (_lastState.IsInUse)
+        else if (string.Equals(_lastState.ProtectionMode, "DogMode", StringComparison.OrdinalIgnoreCase))
         {
-            imgKey = _blinkPhase ? "status_recording" : "status_recording_dim";
-            title = "MIC ON";
+            imgKey = _imageBase64.ContainsKey("status_dogmode") ? "status_dogmode" : "status_ready";
+            title = "DOG MODE";
         }
         else
         {
@@ -531,7 +537,7 @@ public static class Program
             Path.Combine(localApp, "Assets", "Icons", "Status")
         };
 
-        string[] names = { "status_ready", "status_recording", "status_recording_dim", "status_muted", "status_nomic" };
+        string[] names = { "status_ready", "status_recording", "status_recording_dim", "status_muted", "status_nomic", "status_dogmode" };
 
         foreach (var dir in candidateDirs)
         {

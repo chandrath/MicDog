@@ -7,6 +7,14 @@ echo  MicDog Build Script (Appsphinx)
 echo ========================================================
 cd /d "%~dp0"
 
+echo Reading Version from Config\DevConfig.json (SSOT)...
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "(Get-Content 'Config\DevConfig.json' | ConvertFrom-Json).Version"`) do set "APP_VERSION=%%v"
+if "%APP_VERSION%"=="" (
+    echo [ERROR] Failed to read Version from Config\DevConfig.json.
+    exit /b 1
+)
+echo Target Version: v%APP_VERSION%
+
 echo Stopping any running MicDog instances...
 taskkill /F /IM MicDog.exe >nul 2>&1
 taskkill /F /IM MicDog.StreamDeck.exe >nul 2>&1
@@ -19,7 +27,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo [1/4] Restoring and Building Main Application...
-dotnet build MicDog.csproj -c Release
+dotnet build MicDog.csproj -c Release -p:Version=%APP_VERSION% -p:AssemblyVersion=%APP_VERSION% -p:FileVersion=%APP_VERSION%
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] dotnet build MicDog.csproj failed.
     exit /b %ERRORLEVEL%
@@ -34,14 +42,14 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo [3/4] Publishing Release Binaries Dual Editions...
 echo -> Publishing Self-Contained edition...
-dotnet publish MicDog.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish\SelfContained
+dotnet publish MicDog.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=%APP_VERSION% -p:AssemblyVersion=%APP_VERSION% -p:FileVersion=%APP_VERSION% -o publish\SelfContained
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] dotnet publish SelfContained failed.
     exit /b %ERRORLEVEL%
 )
 
 echo -> Publishing Framework-Dependent ReqDotNet10 edition...
-dotnet publish MicDog.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o publish\FrameworkDependent
+dotnet publish MicDog.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -p:Version=%APP_VERSION% -p:AssemblyVersion=%APP_VERSION% -p:FileVersion=%APP_VERSION% -o publish\FrameworkDependent
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] dotnet publish FrameworkDependent failed.
     exit /b %ERRORLEVEL%
@@ -73,14 +81,14 @@ if not exist "%ISCC_PATH%" (
 )
 
 echo Compiling Installer 1 of 2: Self-Contained...
-"%ISCC_PATH%" "/DBuildOutputDir=..\publish\SelfContained" "/DOutputBaseFilename=MicDog-v0.9.0.1-win-x64-Setup" "Installer\MicDog.iss"
+"%ISCC_PATH%" "/DAppVersion=%APP_VERSION%" "/DBuildOutputDir=..\publish\SelfContained" "/DOutputBaseFilename=MicDog-v%APP_VERSION%-win-x64-Setup" "Installer\MicDog.iss"
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Inno Setup compilation for Self-Contained failed.
     exit /b %ERRORLEVEL%
 )
 
 echo Compiling Installer 2 of 2: Framework-Dependent ReqDotNet10...
-"%ISCC_PATH%" "/DRequiresDotNet10=1" "/DBuildOutputDir=..\publish\FrameworkDependent" "/DOutputBaseFilename=MicDog-v0.9.0.1-win-x64-Setup-ReqDotNet10" "Installer\MicDog.iss"
+"%ISCC_PATH%" "/DAppVersion=%APP_VERSION%" "/DRequiresDotNet10=1" "/DBuildOutputDir=..\publish\FrameworkDependent" "/DOutputBaseFilename=MicDog-v%APP_VERSION%-win-x64-Setup-ReqDotNet10" "Installer\MicDog.iss"
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Inno Setup compilation for ReqDotNet10 failed.
     exit /b %ERRORLEVEL%

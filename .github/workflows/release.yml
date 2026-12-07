@@ -44,12 +44,14 @@ jobs:
       - name: Build & Publish Self-Contained
         shell: pwsh
         run: |
-          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/win-x64-self
+          $ver = "${{ steps.vars.outputs.VERSION }}"
+          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Version=$ver -p:AssemblyVersion=$ver -p:FileVersion=$ver -o publish/win-x64-self
 
       - name: Build & Publish Framework-Dependent (ReqDotNet10)
         shell: pwsh
         run: |
-          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained false -o publish/win-x64-reqdotnet10
+          $ver = "${{ steps.vars.outputs.VERSION }}"
+          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained false -p:Version=$ver -p:AssemblyVersion=$ver -p:FileVersion=$ver -o publish/win-x64-reqdotnet10
 
       - name: Build & Publish Stream Deck Companion
         shell: pwsh
