@@ -1,7 +1,7 @@
 <div align="center">
   <img src="src/MicDog-Win/Assets/Icons/Status/status_ready.png" alt="MicDog Logo" width="84" />
   <h1>MicDog</h1>
-  <p><strong>The no-BS global microphone mute switch &amp; Dynamic Island-style usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, and see exactly which app is using your mic in a sleek floating overlay.</p>
+  <p><strong>The no-BS global microphone mute switch &amp; Dynamic Island-style usage watchdog for Windows.</strong><br/>Mute all wired, USB, and Bluetooth mics with one hotkey, guard access per app with Dog Mode, and see exactly which app is using your mic in a sleek floating overlay.</p>
 
   <p>
     <a href="https://github.com/chandrath/MicDog/releases/latest">
@@ -42,6 +42,7 @@ So I built **MicDog**: a lightweight, native Windows utility that stays complete
 ## What makes MicDog different
 
 - **Instant per-app icon detection:** The moment any app opens a capture stream, the floating HUD displays that app's actual icon and name, not just a vague "mic in use" indicator.
+- **Dog Mode (Privacy Firewall):** Switch from **Normal Mode** (notify only) to **Dog Mode** to mute the mic by default and prompt **Allow / Deny** on every app request, complete with **Whitelist** (auto-allow in Dog Mode), **Blacklist** (always block in Normal & Dog Mode, by `.exe` name or exact path), and **Global Mute** kill switch.
 - **Native & featherweight:** Built directly on **.NET / WPF and Windows WASAPI** (no Electron, no Chromium, no web runtime overhead). Tuned for minimal RAM and near-zero idle CPU.
 - **One global hardware-level mute:** Press `Ctrl+Alt+M` (customizable) or click the tray icon once to mute the Windows capture endpoint across every app simultaneously, with optional audio chimes.
 - **Dynamic Island-style HUD:** Sleek floating pill with **Detailed** and **Compact** modes, per-state visibility rules (Recording, Muted, Ready, No Device), and quick right-click actions (*Mute*, *Open App Location*, *End Task*).
@@ -91,6 +92,9 @@ Yes. MicDog mutes at the Windows WASAPI endpoint level, so wired headsets, USB m
 
 **How is this different from the Windows 11 taskbar mic icon?**
 Windows only tells you *a* mic is active. MicDog shows the exact app icon (Zoom, Discord, Chrome, OBS, etc.) the second it starts listening, logs every session locally, and gives you a global mute switch.
+
+**What is Dog Mode?**
+Dog Mode turns MicDog into a strict microphone firewall: your mic stays muted by default and any unlisted app triggers a quick **Allow / Deny** prompt before it can access your mic. You can **Whitelist** trusted apps to auto-allow them or **Blacklist** apps to always block them (even in Normal Mode), matching either by `.exe` name (surviving app updates) or exact `.exe` path.
 
 **Do I need to download the Elgato Stream Deck plugin from the Marketplace?**
 No. It's included right inside the MicDog Windows installer, just tick it during setup.
