@@ -261,11 +261,13 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Active Mode:" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                 <ComboBox x:Name="CmbProtectionMode" Grid.Column="1" Width="250" HorizontalAlignment="Left" SelectionChanged="OnProtectionModeSelectionChanged">
-                                    <ComboBoxItem Content="Normal Mode (Notify Only)" Tag="Normal"/>
-                                    <ComboBoxItem Content="Dog Mode (Guard / Prompt)" Tag="DogMode"/>
-                                    <ComboBoxItem Content="Global Mute (Kill Switch)" Tag="GlobalMute"/>
+                                    <ComboBoxItem Content="Normal Mode (Notify Only)" Tag="Normal" ToolTip="Monitors microphone usage and shows live alerts. Only Blacklisted apps are blocked."/>
+                                    <ComboBoxItem Content="Dog Mode (Guard / Prompt)" Tag="DogMode" ToolTip="Blocks all apps by default and asks permission each time an app requests the mic (except Whitelist/Blacklist)."/>
+                                    <ComboBoxItem Content="Global Mute (Kill Switch)" Tag="GlobalMute" ToolTip="Total kill switch — hard-mutes the microphone for all apps, ignoring Whitelist."/>
                                 </ComboBox>
                             </Grid>
+                            <TextBlock x:Name="TxtModeDescription" Text="Monitors microphone usage and shows live alerts. Only Blacklisted apps are blocked."
+                                       FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="150,0,0,8"/>
                             <StackPanel x:Name="PanelTempAllowOption" Orientation="Horizontal" Margin="0,4,0,10">
                                 <CheckBox x:Name="ChkKeepSessionAllowUntilExit" Content="Keep temporary &quot;Allow&quot; active until app closes" VerticalAlignment="Center"/>
                                 <Button Content="ⓘ" Click="OnInfoIconClicked" Tag="Off (Strict Default): Revokes temporary 'Allow' as soon as the app stops using the mic.&#x0a;On: Keeps 'Allow' active until the application closes completely."

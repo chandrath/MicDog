@@ -903,6 +903,8 @@ namespace MicDog.UI.Dashboard
             switch (mode)
             {
                 case ProtectionMode.DogMode:
+                    if (TxtModeDescription != null)
+                        TxtModeDescription.Text = "Blocks all apps by default and asks permission each time an app requests the mic (except Whitelist/Blacklist).";
                     PanelTempAllowOption.Visibility = Visibility.Visible;
                     PanelWhitelist.Visibility = Visibility.Visible;
                     PanelBlacklist.Margin = new Thickness(6, 0, 0, 0);
@@ -912,12 +914,16 @@ namespace MicDog.UI.Dashboard
                     break;
 
                 case ProtectionMode.GlobalMute:
+                    if (TxtModeDescription != null)
+                        TxtModeDescription.Text = "Total kill switch — hard-mutes the microphone for all apps, ignoring Whitelist.";
                     PanelTempAllowOption.Visibility = Visibility.Collapsed;
                     PanelRulesGrid.Visibility = Visibility.Collapsed;
                     TxtGlobalMuteNote.Visibility = Visibility.Visible;
                     break;
 
                 default: // ProtectionMode.Normal
+                    if (TxtModeDescription != null)
+                        TxtModeDescription.Text = "Monitors microphone usage and shows live alerts. Only Blacklisted apps are blocked.";
                     PanelTempAllowOption.Visibility = Visibility.Collapsed;
                     PanelWhitelist.Visibility = Visibility.Collapsed;
                     PanelBlacklist.Margin = new Thickness(0);
