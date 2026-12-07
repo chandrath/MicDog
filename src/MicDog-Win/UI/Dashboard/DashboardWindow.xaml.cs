@@ -738,6 +738,7 @@ namespace MicDog.UI.Dashboard
             SelectComboBoxTag(CmbRuleAppBlocked, s.OverlayAppBlockedRule);
             SelectComboBoxTag(CmbProtectionMode, s.ProtectionMode);
             ChkKeepSessionAllowUntilExit.IsChecked = s.KeepSessionAllowUntilAppExits;
+            UpdateRulesVisibilityForSelectedMode();
             RefreshRuleLists();
             TxtOverlayAutoHideSec.Text = Math.Max(1, s.OverlayAutoHideSeconds).ToString();
             ChkLeftClickOpensDashboard.IsChecked = s.LeftClickOverlayOpensDashboard;
@@ -884,6 +885,47 @@ namespace MicDog.UI.Dashboard
                 onClick();
             };
             return btn;
+        }
+
+        private void OnProtectionModeSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateRulesVisibilityForSelectedMode();
+        }
+
+        private void UpdateRulesVisibilityForSelectedMode()
+        {
+            if (PanelRulesGrid == null || PanelTempAllowOption == null || PanelWhitelist == null || TxtGlobalMuteNote == null)
+                return;
+
+            string raw = (CmbProtectionMode.SelectedItem as ComboBoxItem)?.Tag as string ?? MicAccessPolicy.CurrentMode.ToString();
+            if (!Enum.TryParse<ProtectionMode>(raw, true, out var mode)) mode = ProtectionMode.Normal;
+
+            switch (mode)
+            {
+                case ProtectionMode.DogMode:
+                    PanelTempAllowOption.Visibility = Visibility.Visible;
+                    PanelWhitelist.Visibility = Visibility.Visible;
+                    PanelBlacklist.Margin = new Thickness(6, 0, 0, 0);
+                    PanelRulesGrid.Columns = 2;
+                    PanelRulesGrid.Visibility = Visibility.Visible;
+                    TxtGlobalMuteNote.Visibility = Visibility.Collapsed;
+                    break;
+
+                case ProtectionMode.GlobalMute:
+                    PanelTempAllowOption.Visibility = Visibility.Collapsed;
+                    PanelRulesGrid.Visibility = Visibility.Collapsed;
+                    TxtGlobalMuteNote.Visibility = Visibility.Visible;
+                    break;
+
+                default: // ProtectionMode.Normal
+                    PanelTempAllowOption.Visibility = Visibility.Collapsed;
+                    PanelWhitelist.Visibility = Visibility.Collapsed;
+                    PanelBlacklist.Margin = new Thickness(0);
+                    PanelRulesGrid.Columns = 1;
+                    PanelRulesGrid.Visibility = Visibility.Visible;
+                    TxtGlobalMuteNote.Visibility = Visibility.Collapsed;
+                    break;
+            }
         }
 
         private void RefreshRuleLists()
@@ -1435,6 +1477,7 @@ namespace MicDog.UI.Dashboard
                 }
 
                 SelectComboBoxTag(CmbProtectionMode, mode.ToString());
+                UpdateRulesVisibilityForSelectedMode();
 
                 if (isGlobalMute || isMuted)
                 {
