@@ -16,7 +16,12 @@
     "TrayReady": "Assets/Icons/tray_ready.ico",
     "TrayRecording": "Assets/Icons/tray_recording.ico",
     "TrayMuted": "Assets/Icons/tray_muted.ico",
-    "TrayUnavailable": "Assets/Icons/tray_unavailable.ico"
+    "TrayUnavailable": "Assets/Icons/tray_unavailable.ico",
+    "TrayDogMode": "Assets/Icons/tray_dogmode.ico",
+    "OverlayDogMode": "Assets/Icons/Status/status_dogmode.png",
+    "OverlayClassicReady": "Assets/Icons/Status/status_classic_ready.png",
+    "OverlayClassicMuted": "Assets/Icons/Status/status_classic_muted.png",
+    "OverlayClassicNoMic": "Assets/Icons/Status/status_classic_nomic.png"
   },
   "DefaultSettings": {
     "Theme": "System",

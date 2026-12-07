@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using MicDog.Config;
 using Brush = System.Drawing.Brush;
 using Size = System.Drawing.Size;
 using WpfColor = System.Windows.Media.Color;
@@ -37,15 +38,55 @@ namespace MicDog.UI.Tray
 
         private static string IconsDir => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Icons");
 
-        public static Icon CreateReadyIcon() => LoadIconOrFallback("tray_ready.ico", "app.ico") ?? GenerateMicIcon(Color.FromArgb(235, 235, 240), Color.FromArgb(52, 199, 89), false);
+        public static Icon CreateReadyIcon() => LoadIconOrFallback(AppConfig.Icons.TrayReady, AppConfig.Icons.AppIcon) ?? GenerateMicIcon(Color.FromArgb(235, 235, 240), Color.FromArgb(52, 199, 89), false);
         public static Icon CreateIdleIcon() => CreateReadyIcon();
-        public static Icon CreateNoMicIcon() => LoadIconOrFallback("tray_unavailable.ico") ?? GenerateMicIcon(Color.FromArgb(140, 140, 145), Color.FromArgb(255, 179, 64), true);
-        public static Icon CreateMutedIcon() => LoadIconOrFallback("tray_muted.ico") ?? GenerateMicIcon(Color.FromArgb(130, 130, 138), Color.FromArgb(255, 69, 58), true);
+        public static Icon CreateNoMicIcon() => LoadIconOrFallback(AppConfig.Icons.TrayUnavailable) ?? GenerateMicIcon(Color.FromArgb(140, 140, 145), Color.FromArgb(255, 179, 64), true);
+        public static Icon CreateMutedIcon() => LoadIconOrFallback(AppConfig.Icons.TrayMuted) ?? GenerateMicIcon(Color.FromArgb(130, 130, 138), Color.FromArgb(255, 69, 58), true);
 
         public static Icon CreateOverlayReadyIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(34, 197, 94), isSlashed: false, showWarningBadge: false);
         public static Icon CreateOverlayMutedIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(239, 68, 68), isSlashed: true, showWarningBadge: false);
         public static Icon CreateOverlayNoMicIcon() => RenderOverlayVectorToIcon(WpfColor.FromRgb(245, 158, 11), isSlashed: false, showWarningBadge: true);
-        public static Icon CreateDogModeIcon() => RenderDogVectorToIcon(WpfColor.FromRgb(56, 189, 248));
+        public static Icon CreateDogModeIcon() => LoadIconOrFallback(AppConfig.Icons.TrayDogMode) ?? RenderDogVectorToIcon(WpfColor.FromRgb(56, 189, 248));
+
+        public static ImageSource CreateOverlayDogImageSource()
+        {
+            var png = LoadBitmapImageSource(AppConfig.Icons.OverlayDogMode);
+            if (png != null) return png;
+
+            using var icon = CreateDogModeIcon();
+            return ToImageSource(icon);
+        }
+
+        private static ImageSource? LoadBitmapImageSource(string relativeOrFullPath)
+        {
+            try
+            {
+                string path = Path.IsPathRooted(relativeOrFullPath)
+                    ? relativeOrFullPath
+                    : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativeOrFullPath);
+                if (File.Exists(path))
+                {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.UriSource = new Uri(path, UriKind.Absolute);
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return bmp;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        public static ImageSource? CreateOverlayClassicReadySource() =>
+            LoadBitmapImageSource(AppConfig.Icons.OverlayClassicReady);
+
+        public static ImageSource? CreateOverlayClassicMutedSource() =>
+            LoadBitmapImageSource(AppConfig.Icons.OverlayClassicMuted);
+
+        public static ImageSource? CreateOverlayClassicNoMicSource() =>
+            LoadBitmapImageSource(AppConfig.Icons.OverlayClassicNoMic);
 
         public static (Icon ready, Icon muted, Icon noMic) CreateStateIcons(string? style)
         {
@@ -157,16 +198,21 @@ namespace MicDog.UI.Tray
             }
         }
 
-        private static Icon? LoadIconOrFallback(params string[] fileNames)
+        private static Icon? LoadIconOrFallback(params string[] fileNamesOrPaths)
         {
-            foreach (var name in fileNames)
+            foreach (var entry in fileNamesOrPaths)
             {
+                if (string.IsNullOrWhiteSpace(entry)) continue;
                 try
                 {
-                    string path = Path.Combine(IconsDir, name);
+                    string path = Path.IsPathRooted(entry)
+                        ? entry
+                        : (entry.Contains('\\') || entry.Contains('/')
+                            ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, entry)
+                            : Path.Combine(IconsDir, entry));
                     if (File.Exists(path))
                     {
-                        using var ico = new Icon(path, new Size(32, 32));
+                        using var ico = new Icon(path, System.Windows.Forms.SystemInformation.SmallIconSize);
                         return (Icon)ico.Clone();
                     }
                 }

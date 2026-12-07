@@ -48,9 +48,15 @@ namespace MicDog.Config
     public class DevConfigIcons
     {
         public string AppIcon { get; set; } = "Assets/Icons/app.ico";
-        public string TrayIdle { get; set; } = "Assets/Icons/tray_idle.ico";
+        public string TrayReady { get; set; } = "Assets/Icons/tray_ready.ico";
         public string TrayRecording { get; set; } = "Assets/Icons/tray_recording.ico";
         public string TrayMuted { get; set; } = "Assets/Icons/tray_muted.ico";
+        public string TrayUnavailable { get; set; } = "Assets/Icons/tray_unavailable.ico";
+        public string TrayDogMode { get; set; } = "Assets/Icons/tray_dogmode.ico";
+        public string OverlayDogMode { get; set; } = "Assets/Icons/Status/status_dogmode.png";
+        public string OverlayClassicReady { get; set; } = "Assets/Icons/Status/status_classic_ready.png";
+        public string OverlayClassicMuted { get; set; } = "Assets/Icons/Status/status_classic_muted.png";
+        public string OverlayClassicNoMic { get; set; } = "Assets/Icons/Status/status_classic_nomic.png";
     }
 
     public class DevConfigDefaultSettings

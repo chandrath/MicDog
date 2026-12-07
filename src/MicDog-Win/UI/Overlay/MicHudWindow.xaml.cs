@@ -88,9 +88,19 @@ namespace MicDog.UI.Overlay
         public event Action? OpenDashboardRequested;
         public event Action? OverlaySettingsChanged;
 
+        private readonly System.Windows.Media.ImageSource? _hudDogSource;
+        private readonly System.Windows.Media.ImageSource? _hudClassicReadySource;
+        private readonly System.Windows.Media.ImageSource? _hudClassicMutedSource;
+        private readonly System.Windows.Media.ImageSource? _hudClassicNoMicSource;
+
         public MicHudWindow()
         {
             InitializeComponent();
+            _hudDogSource = MicDog.UI.Tray.IconGenerator.CreateOverlayDogImageSource();
+            _hudClassicReadySource = MicDog.UI.Tray.IconGenerator.CreateOverlayClassicReadySource();
+            _hudClassicMutedSource = MicDog.UI.Tray.IconGenerator.CreateOverlayClassicMutedSource();
+            _hudClassicNoMicSource = MicDog.UI.Tray.IconGenerator.CreateOverlayClassicNoMicSource();
+            StatusDogIcon.Source = _hudDogSource;
 
             _dismissTimer = new DispatcherTimer();
             _dismissTimer.Tick += (s, e) => HideNotification();
@@ -711,14 +721,12 @@ namespace MicDog.UI.Overlay
             bool isLight = UserSettingsManager.Current.Theme.Equals("Light", StringComparison.OrdinalIgnoreCase) ||
                            (UserSettingsManager.Current.Theme.Equals("System", StringComparison.OrdinalIgnoreCase) && SystemThemeWatcher.IsSystemLightTheme());
 
+            bool useClassicBrand = !string.Equals(UserSettingsManager.Current.TrayIconStyle, "Minimal", StringComparison.OrdinalIgnoreCase);
+
             if (_currentState == OverlayMicState.NoDevice)
             {
                 StatusTallyPanel.Visibility = Visibility.Collapsed;
-                StatusDogIcon.Visibility = Visibility.Collapsed;
-                StatusMicIcon.Visibility = Visibility.Visible;
-                StatusMicPath.Fill = new SolidColorBrush(MediaColor.FromRgb(245, 158, 11));
-                StatusMicSlash.Visibility = Visibility.Collapsed;
-                StatusNoDeviceBadge.Visibility = Visibility.Visible;
+                ApplyHudStatusIcon(useClassicBrand, _hudClassicNoMicSource, MediaColor.FromRgb(245, 158, 11), isSlashed: false, showNoDeviceBadge: true);
 
                 TxtAppName.Text = "No Microphone";
                 TxtStatus.Text = "Disconnected or disabled";
@@ -744,12 +752,7 @@ namespace MicDog.UI.Overlay
             else if (!string.IsNullOrEmpty(_blockedAlertAppName) && DateTime.UtcNow < _blockedAlertExpiresUtc)
             {
                 StatusTallyPanel.Visibility = Visibility.Collapsed;
-                StatusDogIcon.Visibility = Visibility.Collapsed;
-                StatusMicIcon.Visibility = Visibility.Visible;
-                var redBrush = new SolidColorBrush(MediaColor.FromRgb(239, 68, 68));
-                StatusMicPath.Fill = redBrush;
-                StatusMicSlash.Visibility = Visibility.Visible;
-                StatusNoDeviceBadge.Visibility = Visibility.Collapsed;
+                ApplyHudStatusIcon(useClassicBrand, _hudClassicMutedSource, MediaColor.FromRgb(239, 68, 68), isSlashed: true, showNoDeviceBadge: false);
                 if (IconRail.Children.Count > 0) IconRail.Visibility = Visibility.Visible;
 
                 TxtAppName.Text = $"⛔ {_blockedAlertAppName} is Blacklisted";
@@ -777,6 +780,7 @@ namespace MicDog.UI.Overlay
             {
                 StatusTallyPanel.Visibility = Visibility.Collapsed;
                 StatusMicIcon.Visibility = Visibility.Collapsed;
+                StatusDogIcon.Source = _hudDogSource;
                 StatusDogIcon.Visibility = Visibility.Visible;
 
                 TxtAppName.Text = "Dog Mode Active";
@@ -803,12 +807,7 @@ namespace MicDog.UI.Overlay
             else if (isMuted)
             {
                 StatusTallyPanel.Visibility = Visibility.Collapsed;
-                StatusDogIcon.Visibility = Visibility.Collapsed;
-                StatusMicIcon.Visibility = Visibility.Visible;
-                var redBrush = new SolidColorBrush(MediaColor.FromRgb(239, 68, 68));
-                StatusMicPath.Fill = redBrush;
-                StatusMicSlash.Visibility = Visibility.Visible;
-                StatusNoDeviceBadge.Visibility = Visibility.Collapsed;
+                ApplyHudStatusIcon(useClassicBrand, _hudClassicMutedSource, MediaColor.FromRgb(239, 68, 68), isSlashed: true, showNoDeviceBadge: false);
 
                 bool isGlobalMute = MicAccessPolicy.CurrentMode == ProtectionMode.GlobalMute;
                 TxtAppName.Text = isGlobalMute ? "Global Mute" : "Mic Muted";
@@ -845,11 +844,8 @@ namespace MicDog.UI.Overlay
                 else
                 {
                     StatusTallyPanel.Visibility = Visibility.Collapsed;
-                    StatusMicIcon.Visibility = Visibility.Visible;
                     var greenColor = isLight ? MediaColor.FromRgb(22, 163, 74) : MediaColor.FromRgb(34, 197, 94);
-                    StatusMicPath.Fill = new SolidColorBrush(greenColor);
-                    StatusMicSlash.Visibility = Visibility.Collapsed;
-                    StatusNoDeviceBadge.Visibility = Visibility.Collapsed;
+                    ApplyHudStatusIcon(useClassicBrand, _hudClassicReadySource, greenColor, isSlashed: false, showNoDeviceBadge: false);
                 }
 
                 if (isLight)
@@ -894,6 +890,23 @@ namespace MicDog.UI.Overlay
                     TxtStatus.Text = _currentMicDevice;
                 }
             }
+        }
+
+        private void ApplyHudStatusIcon(bool useClassic, System.Windows.Media.ImageSource? classicSource, MediaColor minimalColor, bool isSlashed, bool showNoDeviceBadge)
+        {
+            if (useClassic && classicSource != null)
+            {
+                StatusMicIcon.Visibility = Visibility.Collapsed;
+                StatusDogIcon.Source = classicSource;
+                StatusDogIcon.Visibility = Visibility.Visible;
+                return;
+            }
+
+            StatusDogIcon.Visibility = Visibility.Collapsed;
+            StatusMicIcon.Visibility = Visibility.Visible;
+            StatusMicPath.Fill = new SolidColorBrush(minimalColor);
+            StatusMicSlash.Visibility = isSlashed ? Visibility.Visible : Visibility.Collapsed;
+            StatusNoDeviceBadge.Visibility = showNoDeviceBadge ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void OnCardClicked(object sender, MouseButtonEventArgs e)
