@@ -401,7 +401,7 @@ namespace MicDog
             _trayManager?.ApplyTheme();
             _trayManager?.UpdateOverlaySubMenuChecks();
             _hudWindow?.RepositionIfVisible();
-            if (_dogPromptWindow?.IsVisible == true) _dogPromptWindow.PositionUsingOverlaySettings();
+            if (_dogPromptWindow?.IsVisible == true) _dogPromptWindow.RefreshPrompts(MicAccessPolicy.GetPendingPrompts());
             _captureMonitor?.CheckCurrentState();
             SyncState(forceOverlay: true);
         }

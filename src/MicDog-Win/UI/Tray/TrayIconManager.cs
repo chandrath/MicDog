@@ -120,10 +120,9 @@ namespace MicDog.UI.Tray
 
             var itemPad = new Padding(6, 4, 6, 4);
             var statusItem = new ToolStripMenuItem("✓ Mic Ready to Use") { Enabled = false, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
-            _allowLastRequestItem = new ToolStripMenuItem("✓ Allow (Once)", null, (s, e) => MicAccessPolicy.ApproveLastRequestedApp())
+            _allowLastRequestItem = new ToolStripMenuItem("? Allow (Once)?", null, (s, e) => MicAccessPolicy.ApproveLastRequestedApp())
             {
                 Padding = itemPad,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Visible = false
             };
             var dashItem = new ToolStripMenuItem("⚙ Dashboard", null, (s, e) => OpenDashboardRequested?.Invoke()) { Padding = itemPad };
@@ -434,8 +433,10 @@ namespace MicDog.UI.Tray
                 _allowLastRequestItem.Visible = showRescue;
                 if (showRescue && lastReq != null)
                 {
-                    _allowLastRequestItem.Text = $"✓ Allow {lastReq.FriendlyName} (Once)";
-                    _allowLastRequestItem.ForeColor = isDark ? Color.FromArgb(74, 222, 128) : Color.FromArgb(22, 163, 74);
+                    _allowLastRequestItem.Text = $"? Allow {lastReq.FriendlyName} (Once)?";
+                    _allowLastRequestItem.ForeColor = isDark
+                        ? Color.FromArgb(251, 191, 36)
+                        : Color.FromArgb(180, 83, 9);
                 }
             }
 

@@ -39,8 +39,20 @@ namespace MicDog.UI.Overlay
             var app = _currentPrompt.App;
 
             ImgAppIcon.Source = app.AppIconSource;
-            TxtPromptTitle.Text = $"{app.FriendlyName} wants to access mic";
-            TxtPromptTitle.ToolTip = _currentPrompt.AppKey;
+            bool compact = HudLayoutHelper.IsCompactMode();
+            if (compact)
+            {
+                PromptCard.Padding = new Thickness(10, 5, 10, 5);
+                PromptCard.CornerRadius = new CornerRadius(17);
+                TxtPromptTitle.Text = $"{app.FriendlyName}?";
+            }
+            else
+            {
+                PromptCard.Padding = new Thickness(12, 7, 10, 7);
+                PromptCard.CornerRadius = new CornerRadius(19);
+                TxtPromptTitle.Text = $"{app.FriendlyName} wants to access mic";
+            }
+            TxtPromptTitle.ToolTip = $"{app.FriendlyName} ({_currentPrompt.AppKey})";
 
             BadgeQueue.Visibility = prompts.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             TxtQueueCount.Text = $"1/{prompts.Count}";
