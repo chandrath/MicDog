@@ -464,6 +464,18 @@ namespace MicDog.UI.Overlay
                     ? OverlayMicState.NoDevice
                     : (isMuted ? OverlayMicState.Muted : (apps.Count > 0 ? OverlayMicState.Recording : OverlayMicState.Ready));
 
+                // Never show the redundant "Dog Mode Active" pill while a Dog Mode Allow/Deny prompt is open
+                if (nextState == OverlayMicState.Muted &&
+                    MicAccessPolicy.CurrentMode == ProtectionMode.DogMode &&
+                    MicAccessPolicy.GetPendingPrompts().Count > 0)
+                {
+                    _lastEvaluatedState = nextState;
+                    _currentState = nextState;
+                    _currentApps = new List<AppProcessDetails>();
+                    HideImmediate();
+                    return;
+                }
+
                 bool isInitial = !_lastEvaluatedState.HasValue;
                 OverlayMicState? prevState = _lastEvaluatedState;
                 bool stateChanged = isInitial || _lastEvaluatedState!.Value != nextState;
@@ -893,6 +905,17 @@ namespace MicDog.UI.Overlay
                 return;
 
             OpenDashboardRequested?.Invoke();
+        }
+
+        public void HideImmediate()
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _dismissTimer.Stop();
+                _fadeIn?.Stop(HudCard);
+                _fadeOut?.Stop(HudCard);
+                Hide();
+            });
         }
 
         public void HideNotification()

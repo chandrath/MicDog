@@ -119,7 +119,7 @@ namespace MicDog.UI.Tray
             };
 
             var itemPad = new Padding(6, 4, 6, 4);
-            var statusItem = new ToolStripMenuItem("✓ Mic Ready to Use") { Enabled = false, Padding = itemPad };
+            var statusItem = new ToolStripMenuItem("✓ Mic Ready to Use") { Enabled = false, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
             _allowLastRequestItem = new ToolStripMenuItem("✓ Allow (Once)", null, (s, e) => MicAccessPolicy.ApproveLastRequestedApp())
             {
                 Padding = itemPad,
@@ -127,7 +127,7 @@ namespace MicDog.UI.Tray
                 Visible = false
             };
             var dashItem = new ToolStripMenuItem("⚙ Dashboard", null, (s, e) => OpenDashboardRequested?.Invoke()) { Padding = itemPad };
-            var muteItem = new ToolStripMenuItem("🔇 Global Mute", null, (s, e) => ToggleMuteRequested?.Invoke()) { Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Padding = itemPad };
+            var muteItem = new ToolStripMenuItem("🔇 Global Mute", null, (s, e) => ToggleMuteRequested?.Invoke()) { Padding = itemPad };
             _quickModeSwitchItem = new ToolStripMenuItem("🐶 Switch to Dog Mode", null, (s, e) =>
             {
                 bool currentlyDog = MicAccessPolicy.CurrentMode == ProtectionMode.DogMode ||

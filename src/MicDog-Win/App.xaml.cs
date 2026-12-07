@@ -129,7 +129,10 @@ namespace MicDog
             _captureMonitor.ShouldForceMuteApp = MicAccessPolicy.ShouldForceMuteSession;
             _captureMonitor.StateChanged += OnCaptureStateChanged;
             MicAccessPolicy.PendingPromptsChanged += () => Dispatcher.Invoke(() =>
-                _dogPromptWindow?.RefreshPrompts(MicAccessPolicy.GetPendingPrompts()));
+            {
+                SyncState();
+                _dogPromptWindow?.RefreshPrompts(MicAccessPolicy.GetPendingPrompts());
+            });
             MicAccessPolicy.BlockedAppDetected += app => Dispatcher.Invoke(() =>
                 _hudWindow?.ShowAppBlockedAlert(app));
             MicAccessPolicy.PolicyChanged += () => Dispatcher.Invoke(() =>

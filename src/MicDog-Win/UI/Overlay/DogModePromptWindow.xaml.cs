@@ -74,7 +74,8 @@ namespace MicDog.UI.Overlay
             {
                 if (win is MicHudWindow hud && hud.IsVisible)
                 {
-                    targetTop = isTop ? targetTop + 56 : targetTop - 56;
+                    double hudH = hud.ActualHeight > 0 ? hud.ActualHeight : 68;
+                    targetTop = isTop ? (hud.Top + hudH - 12) : (hud.Top - h + 12);
                     break;
                 }
             }
