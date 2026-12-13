@@ -37,6 +37,10 @@
   #define DotNetDownloadUrl "https://dotnet.microsoft.com/en-us/download/dotnet/10.0"
 #endif
 
+#ifndef TargetArch
+  #define TargetArch "x64"
+#endif
+
 [Setup]
 AppId={{{#AppId}}}
 AppName={#AppName}
@@ -53,7 +57,8 @@ UninstallDisplayIcon={app}\{#AppName}.exe
 UninstallDisplayName={#DisplayName}
 Compression=lzma2/ultra64
 SolidCompression=yes
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed={#TargetArch}
+ArchitecturesInstallIn64BitMode={#TargetArch}
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 
@@ -215,7 +220,7 @@ var
 begin
   Result := False;
 
-  if RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', names) then
+  if RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\{#TargetArch}\sharedfx\Microsoft.WindowsDesktop.App', names) then
   begin
     for i := 0 to GetArrayLength(names) - 1 do
     begin
@@ -247,7 +252,7 @@ begin
   begin
     if not WizardSilent() then
     begin
-      if MsgBox('{#DisplayName} (Framework-Dependent) requires the .NET 10 Desktop Runtime (x64), which was not detected on this PC.' + #13#10 + #13#10 +
+      if MsgBox('{#DisplayName} (Framework-Dependent) requires the .NET 10 Desktop Runtime ({#TargetArch}), which was not detected on this PC.' + #13#10 + #13#10 +
                 'Would you like to open the official Microsoft download page now?',
                 mbError, MB_YESNO) = IDYES then
       begin

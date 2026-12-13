@@ -53,6 +53,18 @@ jobs:
           $ver = "${{ steps.vars.outputs.VERSION }}"
           dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-x64 --self-contained false -p:Version=$ver -p:AssemblyVersion=$ver -p:FileVersion=$ver -o publish/win-x64-reqdotnet10
 
+      - name: Build & Publish Self-Contained (ARM64 Preview)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.vars.outputs.VERSION }}"
+          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-arm64 --self-contained true -p:PublishSingleFile=true -p:Version=$ver -p:AssemblyVersion=$ver -p:FileVersion=$ver -o publish/win-arm64-self
+
+      - name: Build & Publish Framework-Dependent (ARM64 Preview ReqDotNet10)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.vars.outputs.VERSION }}"
+          dotnet publish src/MicDog-Win/MicDog.csproj -c Release -r win-arm64 --self-contained false -p:Version=$ver -p:AssemblyVersion=$ver -p:FileVersion=$ver -o publish/win-arm64-reqdotnet10
+
       - name: Build & Publish Stream Deck Companion
         shell: pwsh
         run: |
@@ -67,15 +79,21 @@ jobs:
           $ver = "${{ steps.vars.outputs.VERSION }}"
           Compress-Archive -Path publish/win-x64-self/* -DestinationPath "MicDog-v$ver-win-x64-Portable.zip"
           Compress-Archive -Path publish/win-x64-reqdotnet10/* -DestinationPath "MicDog-v$ver-win-x64-Portable-ReqDotNet10.zip"
+          Compress-Archive -Path publish/win-arm64-self/* -DestinationPath "MicDog-v$ver-win-arm64-preview-Portable.zip"
+          Compress-Archive -Path publish/win-arm64-reqdotnet10/* -DestinationPath "MicDog-v$ver-win-arm64-preview-Portable-ReqDotNet10.zip"
 
       - name: Compile Inno Setup Installers
         shell: pwsh
         run: |
           $ver = "${{ steps.vars.outputs.VERSION }}"
-          # Self-Contained Installer
-          iscc "/DAppVersion=$ver" "/DBuildOutputDir=..\..\..\publish\win-x64-self" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup" "/O." "src/MicDog-Win/Installer/MicDog.iss"
-          # Framework-Dependent Installer
-          iscc "/DAppVersion=$ver" "/DRequiresDotNet10=1" "/DBuildOutputDir=..\..\..\publish\win-x64-reqdotnet10" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup-ReqDotNet10" "/O." "src/MicDog-Win/Installer/MicDog.iss"
+          # x64 Self-Contained Installer
+          iscc "/DTargetArch=x64" "/DAppVersion=$ver" "/DBuildOutputDir=..\..\..\publish\win-x64-self" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup" "/O." "src/MicDog-Win/Installer/MicDog.iss"
+          # x64 Framework-Dependent Installer
+          iscc "/DTargetArch=x64" "/DAppVersion=$ver" "/DRequiresDotNet10=1" "/DBuildOutputDir=..\..\..\publish\win-x64-reqdotnet10" "/DOutputBaseFilename=MicDog-v$ver-win-x64-Setup-ReqDotNet10" "/O." "src/MicDog-Win/Installer/MicDog.iss"
+          # ARM64 Preview Self-Contained Installer
+          iscc "/DTargetArch=arm64" "/DAppVersion=$ver" "/DBuildOutputDir=..\..\..\publish\win-arm64-self" "/DOutputBaseFilename=MicDog-v$ver-win-arm64-preview-Setup" "/O." "src/MicDog-Win/Installer/MicDog.iss"
+          # ARM64 Preview Framework-Dependent Installer
+          iscc "/DTargetArch=arm64" "/DAppVersion=$ver" "/DRequiresDotNet10=1" "/DBuildOutputDir=..\..\..\publish\win-arm64-reqdotnet10" "/DOutputBaseFilename=MicDog-v$ver-win-arm64-preview-Setup-ReqDotNet10" "/O." "src/MicDog-Win/Installer/MicDog.iss"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -89,3 +107,7 @@ jobs:
             MicDog-v${{ steps.vars.outputs.VERSION }}-win-x64-Portable.zip
             MicDog-v${{ steps.vars.outputs.VERSION }}-win-x64-Setup-ReqDotNet10.exe
             MicDog-v${{ steps.vars.outputs.VERSION }}-win-x64-Portable-ReqDotNet10.zip
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-arm64-preview-Setup.exe
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-arm64-preview-Portable.zip
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-arm64-preview-Setup-ReqDotNet10.exe
+            MicDog-v${{ steps.vars.outputs.VERSION }}-win-arm64-preview-Portable-ReqDotNet10.zip
