@@ -69,7 +69,7 @@ So I built **MicDog**: a lightweight, native Windows utility that stays complete
 ## Get Started
 
 ### Install (Recommended)
-1. Download the latest Windows installer from [**Releases**](https://github.com/chandrath/MicDog/releases/latest).
+1. Download the latest Windows installer (**x64** or **ARM64 Preview**) from [**Releases**](https://github.com/chandrath/MicDog/releases/latest).
 2. Run the installer (optionally include the Elgato Stream Deck plugin).
 3. Launch **MicDog**: it sits quietly in your system tray. Left-click the tray icon to mute/unmute, or double-click / right-click → **Dashboard** to configure.
 
@@ -81,7 +81,7 @@ cd src\MicDog-Win
 dotnet build MicDog.csproj -c Release
 ```
 
-Or run `build.bat` inside `src\MicDog-Win` to generate the release build and Inno Setup installer.
+Or run `build.bat` inside `src\MicDog-Win` to generate the x64 and ARM64 preview release builds and Inno Setup installers.
 
 ---
 
