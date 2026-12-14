@@ -94,7 +94,7 @@ namespace MicDog
         private void InitializeServices()
         {
             _audioMuter = new GlobalAudioMuter();
-            _captureMonitor = new WasapiCaptureMonitor(800);
+            _captureMonitor = new WasapiCaptureMonitor(250);
             _deviceManager = new WasapiDeviceManager();
             _hudWindow = new MicHudWindow();
             _trayManager = new TrayIconManager();
@@ -280,32 +280,24 @@ namespace MicDog
             }
 
             bool anyBlacklisted = activeApps.Any(a => MicAccessPolicy.Evaluate(a) == AppAccessDecision.BlockBlacklisted);
-            if (anyBlacklisted)
+            bool anyAllowed = activeApps.Any(a =>
             {
-                _policyAppliedMute = true;
-                if (!_audioMuter.IsMuted()) _audioMuter.SetMute(true);
-                return;
-            }
+                var d = MicAccessPolicy.Evaluate(a);
+                return d == AppAccessDecision.Allow || d == AppAccessDecision.AllowWhitelisted;
+            });
 
             if (mode == ProtectionMode.Normal)
             {
-                if (modeChangedToNormal || _policyAppliedMute)
-                {
-                    _policyAppliedMute = false;
-                    if (_audioMuter.IsMuted()) _audioMuter.SetMute(false);
-                }
+                // ProtectionMode.Normal always keeps the global hardware endpoint unmuted;
+                // blacklisted apps are muted per-session in WasapiCaptureMonitor.
+                _policyAppliedMute = false;
+                if (_audioMuter.IsMuted()) _audioMuter.SetMute(false);
                 return;
             }
 
             if (mode == ProtectionMode.DogMode)
             {
                 bool anyPromptPending = activeApps.Any(a => MicAccessPolicy.Evaluate(a) == AppAccessDecision.PromptRequired);
-                bool anyAllowed = activeApps.Any(a =>
-                {
-                    var d = MicAccessPolicy.Evaluate(a);
-                    return d == AppAccessDecision.Allow || d == AppAccessDecision.AllowWhitelisted;
-                });
-
                 bool shouldMute = anyPromptPending || !anyAllowed;
                 _policyAppliedMute = shouldMute;
                 if (_audioMuter.IsMuted() != shouldMute)
@@ -336,9 +328,12 @@ namespace MicDog
             if (_audioMuter == null || _trayManager == null || _captureMonitor == null || _deviceManager == null) return;
 
             bool isMuted = _audioMuter.IsMuted();
-            bool isRecording = _captureMonitor.IsMicrophoneInUse;
+            var allowedActiveApps = _captureMonitor.CurrentActiveApplications
+                .Where(a => !MicAccessPolicy.ShouldForceMuteSession(a))
+                .ToList();
+            bool isRecording = allowedActiveApps.Count > 0;
             int micCount = _deviceManager.GetConnectedDevices().Count;
-            string activeApp = _captureMonitor.CurrentActiveApplications.FirstOrDefault()?.FriendlyName ?? string.Empty;
+            string activeApp = allowedActiveApps.FirstOrDefault()?.FriendlyName ?? string.Empty;
             string micDevice = _captureMonitor.CurrentMicrophoneDevice ?? "Microphone";
 
             bool mutedOnlyByBlacklist = isMuted &&
@@ -348,7 +343,7 @@ namespace MicDog
             bool trayRecording = isRecording && !mutedOnlyByBlacklist;
 
             _trayManager.UpdateState(trayRecording, trayMuted, micCount, activeApp);
-            _hudWindow?.UpdateOverlayState(_captureMonitor.CurrentActiveApplications, micDevice, isMuted, micCount, forceOverlay);
+            _hudWindow?.UpdateOverlayState(allowedActiveApps, micDevice, isMuted, micCount, forceOverlay);
             _dashboardWindow?.UpdateMuteState(isMuted);
 
             IpcService.BroadcastState(new MicDogStateSnapshot

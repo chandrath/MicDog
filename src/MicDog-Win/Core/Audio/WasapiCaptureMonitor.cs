@@ -30,6 +30,7 @@ namespace MicDog.Core.Audio
         private string _lastSignature = string.Empty;
 
         private static readonly HashSet<int> _mutedPids = new();
+        private static readonly HashSet<int> _policyMutedPids = new();
         private static readonly object _muteLock = new();
 
         public event EventHandler<CaptureStateEventArgs>? StateChanged;
@@ -39,7 +40,7 @@ namespace MicDog.Core.Audio
         public List<AppProcessDetails> CurrentActiveApplications { get; private set; } = new();
         public string CurrentMicrophoneDevice { get; private set; } = "Default Microphone";
 
-        public WasapiCaptureMonitor(int intervalMs = 800)
+        public WasapiCaptureMonitor(int intervalMs = 250)
         {
             _deviceEnumerator = new MMDeviceEnumerator();
             _pollingTimer = new System.Timers.Timer(intervalMs)
@@ -47,6 +48,46 @@ namespace MicDog.Core.Audio
                 AutoReset = true
             };
             _pollingTimer.Elapsed += OnTimerElapsed;
+            RegisterSessionNotifications();
+        }
+
+        private readonly List<MMDevice> _watchedDevices = new();
+        private readonly List<AudioSessionManager> _watchedManagers = new();
+
+        private void RegisterSessionNotifications()
+        {
+            try
+            {
+                var devices = _deviceEnumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active);
+                foreach (var device in devices)
+                {
+                    try
+                    {
+                        var sm = device.AudioSessionManager;
+                        if (sm != null)
+                        {
+                            sm.OnSessionCreated += OnAudioSessionCreated;
+                            _watchedDevices.Add(device);
+                            _watchedManagers.Add(sm);
+                        }
+                        else
+                        {
+                            device.Dispose();
+                        }
+                    }
+                    catch
+                    {
+                        device.Dispose();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void OnAudioSessionCreated(object sender, object newSession)
+        {
+            // Immediately enforce policy & refresh state when any app opens a capture stream
+            CheckCurrentState();
         }
 
         public void Start()
@@ -109,14 +150,16 @@ namespace MicDog.Core.Audio
                                         activeAppsMap[pid] = procDetails;
                                     }
 
-                                    // Enforce per-app mute persistently across session resets
+                                    // Enforce per-app mute persistently across session resets, and auto-heal allowed sessions
                                     bool manualMute;
+                                    bool policyMute = ShouldForceMuteApp?.Invoke(procDetails) == true;
                                     lock (_muteLock)
                                     {
                                         manualMute = _mutedPids.Contains(pid);
+                                        if (policyMute && !manualMute) _policyMutedPids.Add(pid);
+                                        else if (!policyMute && !manualMute) _policyMutedPids.Remove(pid);
                                     }
 
-                                    bool policyMute = ShouldForceMuteApp?.Invoke(procDetails) == true;
                                     if (manualMute || policyMute)
                                     {
                                         try
@@ -124,6 +167,17 @@ namespace MicDog.Core.Audio
                                             if (!session.SimpleAudioVolume.Mute)
                                             {
                                                 session.SimpleAudioVolume.Mute = true;
+                                            }
+                                        }
+                                        catch { }
+                                    }
+                                    else
+                                    {
+                                        try
+                                        {
+                                            if (session.SimpleAudioVolume.Mute)
+                                            {
+                                                session.SimpleAudioVolume.Mute = false;
                                             }
                                         }
                                         catch { }
@@ -162,6 +216,16 @@ namespace MicDog.Core.Audio
             _isDisposed = true;
             _pollingTimer.Stop();
             _pollingTimer.Dispose();
+            foreach (var sm in _watchedManagers)
+            {
+                try { sm.OnSessionCreated -= OnAudioSessionCreated; } catch { }
+            }
+            _watchedManagers.Clear();
+            foreach (var d in _watchedDevices)
+            {
+                try { d.Dispose(); } catch { }
+            }
+            _watchedDevices.Clear();
             _deviceEnumerator.Dispose();
         }
 
